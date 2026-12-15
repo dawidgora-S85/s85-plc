@@ -27,7 +27,7 @@
 		</System>
 		<Plc>
 			<Project GUID="{846DEC26-C073-4019-A3B8-1A7C3374AE79}" Name="S85_PROD" PrjFilePath="S85\S85_PROD.plcproj" TmcFilePath="S85\S85_PROD.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{01996B3F-C2C0-80CE-3FC2-673AA3DD064A}" TmcPath="S85\S85_PROD.tmc">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{6DF80E91-E80C-CFA9-28F3-1506D0598197}" TmcPath="S85\S85_PROD.tmc">
 					<Name>S85_PROD Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Vars VarGrpType="2" AreaNo="1">
@@ -52,6 +52,53 @@
 							<Name>GVL_HallIO.bMiddleSpotRelay</Name>
 							<Type>BOOL</Type>
 						</Var>
+						<Var>
+							<Name>GVL_BathroomIO.bMainRelay</Name>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_BathroomIO.bMirrorRelay</Name>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_StaircaseIO.bMainRelay</Name>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bMiddleSpotRelay</Name>
+							<Comment><![CDATA[ Planned DO1-11 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bOuterSpotsRelay</Name>
+							<Comment><![CDATA[ Planned DO1-12 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bIslandLeftRelay</Name>
+							<Comment><![CDATA[ Planned DO1-9 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bIslandRightRelay</Name>
+							<Comment><![CDATA[ Planned DO1-10 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_LivingRoomIO.bMainRelay</Name>
+							<Comment><![CDATA[ Planned DO1-6 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_LivingRoomIO.bDiningLeftRelay</Name>
+							<Comment><![CDATA[ Planned DO1-7 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_LivingRoomIO.bDiningRightRelay</Name>
+							<Comment><![CDATA[ Planned DO1-8 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
 					</Vars>
 					<Vars VarGrpType="1">
 						<Name>PlcTask Inputs</Name>
@@ -73,6 +120,79 @@
 						</Var>
 						<Var>
 							<Name>GVL_HallIO.bLowerButton</Name>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_HallIO.bStairsButton</Name>
+							<Comment><![CDATA[ Planned DI1-8; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_BathroomIO.bCabinetButton</Name>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_BathroomIO.bMainButton</Name>
+							<Comment><![CDATA[ Planned DI1-11; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_StaircaseIO.bLowerButton</Name>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bHallKitchenButton</Name>
+							<Comment><![CDATA[ Planned DI1-6 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bUpperKitchenButton</Name>
+							<Comment><![CDATA[ Planned DI2-4 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bLowerKitchenButton</Name>
+							<Comment><![CDATA[ Planned DI2-6 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bAdditionalKitchenButton</Name>
+							<Comment><![CDATA[ Planned DI2-8 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bHallIslandButton</Name>
+							<Comment><![CDATA[ Planned DI1-7 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bUpperIslandButton</Name>
+							<Comment><![CDATA[ Planned DI2-5 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_KitchenIO.bLowerIslandButton</Name>
+							<Comment><![CDATA[ Planned DI2-7 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_LivingRoomIO.bMainButton</Name>
+							<Comment><![CDATA[ Legacy channel name only, not a button function; raw DI1-9 link, physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_LivingRoomIO.bDiningButton</Name>
+							<Comment><![CDATA[ Legacy channel name only, not a button function; raw DI1-10 link, physical wiring remains unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_LivingRoomIO.bTerraceChannel1</Name>
+							<Comment><![CDATA[ Raw DI2-1 channel. Physical purpose is unverified.]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_LivingRoomIO.bTerraceChannel2</Name>
+							<Comment><![CDATA[ Raw DI2-2 channel. Physical purpose is unverified.]]></Comment>
 							<Type>BOOL</Type>
 						</Var>
 					</Vars>
@@ -101,18 +221,45 @@
 		<MappingInfo Identifier="{00000000-2001-0850-0020-500810000403}" Id="#x02030010"/>
 		<OwnerA Name="TIPC^S85_PROD^S85_PROD Instance">
 			<OwnerB Name="TIID^Device 1 (EtherCAT)^Term 1 (EK1200)^DI01 - Term 8 (ED1809)">
+				<Link VarA="PlcTask Inputs^GVL_BathroomIO.bCabinetButton" VarB="DI Channel 5^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_BathroomIO.bMainButton" VarB="DI Channel 11^Input"/>
 				<Link VarA="PlcTask Inputs^GVL_EntrywayIO.bLowerButton" VarB="DI Channel 2^Input"/>
 				<Link VarA="PlcTask Inputs^GVL_EntrywayIO.bUpperButton" VarB="DI Channel 1^Input"/>
 				<Link VarA="PlcTask Inputs^GVL_HallIO.bLowerButton" VarB="DI Channel 4^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_HallIO.bStairsButton" VarB="DI Channel 8^Input"/>
 				<Link VarA="PlcTask Inputs^GVL_HallIO.bUpperButton" VarB="DI Channel 3^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_KitchenIO.bHallIslandButton" VarB="DI Channel 7^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_KitchenIO.bHallKitchenButton" VarB="DI Channel 6^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_LivingRoomIO.bDiningButton" VarB="DI Channel 10^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_LivingRoomIO.bMainButton" VarB="DI Channel 9^Input"/>
+			</OwnerB>
+			<OwnerB Name="TIID^Device 1 (EtherCAT)^Term 1 (EK1200)^DI02 - Term 3 (ED1809)">
+				<Link VarA="PlcTask Inputs^GVL_KitchenIO.bAdditionalKitchenButton" VarB="DI Channel 8^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_KitchenIO.bLowerIslandButton" VarB="DI Channel 7^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_KitchenIO.bLowerKitchenButton" VarB="DI Channel 6^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_KitchenIO.bUpperIslandButton" VarB="DI Channel 5^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_KitchenIO.bUpperKitchenButton" VarB="DI Channel 4^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_LivingRoomIO.bTerraceChannel1" VarB="DI Channel 1^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_LivingRoomIO.bTerraceChannel2" VarB="DI Channel 2^Input"/>
+				<Link VarA="PlcTask Inputs^GVL_StaircaseIO.bLowerButton" VarB="DI Channel 10^Input"/>
 			</OwnerB>
 			<OwnerB Name="TIID^Device 1 (EtherCAT)^Term 1 (EK1200)^DI06 - Term 13 (ED1809)">
 				<Link VarA="PlcTask Inputs^GVL_WorkshopIO.bButton" VarB="DI Channel 1^Input"/>
 			</OwnerB>
 			<OwnerB Name="TIID^Device 1 (EtherCAT)^Term 1 (EK1200)^DO01 - Term 4 (ED2809)">
+				<Link VarA="PlcTask Outputs^GVL_BathroomIO.bMainRelay" VarB="DO Channel 4^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_BathroomIO.bMirrorRelay" VarB="DO Channel 5^Output"/>
 				<Link VarA="PlcTask Outputs^GVL_EntrywayIO.bLightRelay" VarB="DO Channel 1^Output"/>
 				<Link VarA="PlcTask Outputs^GVL_HallIO.bMiddleSpotRelay" VarB="DO Channel 3^Output"/>
 				<Link VarA="PlcTask Outputs^GVL_HallIO.bOuterSpotsRelay" VarB="DO Channel 2^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_KitchenIO.bIslandLeftRelay" VarB="DO Channel 9^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_KitchenIO.bIslandRightRelay" VarB="DO Channel 10^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_KitchenIO.bMiddleSpotRelay" VarB="DO Channel 11^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_KitchenIO.bOuterSpotsRelay" VarB="DO Channel 12^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_LivingRoomIO.bDiningLeftRelay" VarB="DO Channel 7^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_LivingRoomIO.bDiningRightRelay" VarB="DO Channel 8^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_LivingRoomIO.bMainRelay" VarB="DO Channel 6^Output"/>
+				<Link VarA="PlcTask Outputs^GVL_StaircaseIO.bMainRelay" VarB="DO Channel 13^Output"/>
 			</OwnerB>
 			<OwnerB Name="TIID^Device 1 (EtherCAT)^Term 1 (EK1200)^DO06 - Term 21 (ED2809)">
 				<Link VarA="PlcTask Outputs^GVL_EntrywayIO.bTemporaryLightRelay" VarB="DO Channel 2^Output"/>

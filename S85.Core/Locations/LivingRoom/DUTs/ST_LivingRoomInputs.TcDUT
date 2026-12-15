@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_LivingRoomInputs" Id="{e774af24-8791-48be-9c92-3b87e5d5071e}">
+    <Declaration><![CDATA[TYPE ST_LivingRoomInputs :
+STRUCT
+    bMainButton : BOOL;
+    bDiningButton : BOOL;
+    bKitchenDiningButton : BOOL;
+    bKitchenMainButton : BOOL;
+    bTerraceDiningButton : BOOL;
+    bTerraceMainButton : BOOL;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

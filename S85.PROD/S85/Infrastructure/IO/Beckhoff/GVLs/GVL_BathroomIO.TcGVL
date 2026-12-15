@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <GVL Name="GVL_BathroomIO" Id="{a8f0bd19-a357-434e-a501-3f9deab27b16}">
+    <Declaration><![CDATA[VAR_GLOBAL
+    bCabinetButton AT %I* : BOOL;
+    // Planned DI1-11; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bMainButton AT %I* : BOOL;
+    bMainRelay AT %Q* : BOOL;
+    bMirrorRelay AT %Q* : BOOL;
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

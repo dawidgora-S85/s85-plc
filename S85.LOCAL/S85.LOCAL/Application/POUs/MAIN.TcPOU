@@ -12,6 +12,8 @@ VAR
     fbSimulationOutputs : FB_SimulationOutputs;
     stInputs : ST_HomeInputs;
     stOutputs : ST_HomeOutputs;
+    // Physical commissioning must verify each flag before changing it. Simulation and offline only.
+    stButtonMapping : ST_ButtonMapping;
     {attribute 'TcNoSymbol'}
     stMqttConfig : ST_MqttConfig;
     stLightCommand : ST_LightCommand;
@@ -31,6 +33,22 @@ END_VAR]]></Declaration>
     bEntrywayUpperButton := GVL_EntrywaySimulation.bUpperButton,
     bHallUpperButton := GVL_HallSimulation.bUpperButton,
     bHallLowerButton := GVL_HallSimulation.bLowerButton,
+    bBathroomCabinetButton := GVL_BathroomSimulation.bCabinetButton,
+    bBathroomMainButton := GVL_BathroomSimulation.bMainButton,
+    bHallStairsButton := GVL_HallSimulation.bStairsButton,
+    bLivingRoomMainButton := GVL_LivingRoomSimulation.bMainButton,
+    bLivingRoomDiningButton := GVL_LivingRoomSimulation.bDiningButton,
+    bTerraceChannel1 := GVL_LivingRoomSimulation.bTerraceChannel1,
+    bTerraceChannel2 := GVL_LivingRoomSimulation.bTerraceChannel2,
+    bKitchenHallButton := GVL_KitchenSimulation.bHallKitchenButton,
+    bKitchenUpperButton := GVL_KitchenSimulation.bUpperKitchenButton,
+    bKitchenLowerButton := GVL_KitchenSimulation.bLowerKitchenButton,
+    bKitchenAdditionalButton := GVL_KitchenSimulation.bAdditionalKitchenButton,
+    bKitchenHallIslandButton := GVL_KitchenSimulation.bHallIslandButton,
+    bKitchenUpperIslandButton := GVL_KitchenSimulation.bUpperIslandButton,
+    bKitchenLowerIslandButton := GVL_KitchenSimulation.bLowerIslandButton,
+    bStaircaseButton := GVL_StaircaseSimulation.bButton,
+    stMapping := stButtonMapping,
     stInputs => stInputs
 );
 
@@ -67,7 +85,17 @@ fbSimulationOutputs(
     bEntrywayLightRelay := GVL_EntrywaySimulation.bLightRelay,
     bEntrywayTemporaryLightRelay := GVL_EntrywaySimulation.bTemporaryLightRelay,
     bHallOuterSpotsRelay := GVL_HallSimulation.bOuterSpotsRelay,
-    bHallMiddleSpotRelay := GVL_HallSimulation.bMiddleSpotRelay
+    bHallMiddleSpotRelay := GVL_HallSimulation.bMiddleSpotRelay,
+    bBathroomMainRelay := GVL_BathroomSimulation.bMainRelay,
+    bBathroomMirrorRelay := GVL_BathroomSimulation.bMirrorRelay,
+    bLivingRoomMainRelay := GVL_LivingRoomSimulation.bMainRelay,
+    bLivingRoomDiningLeftRelay := GVL_LivingRoomSimulation.bDiningLeftRelay,
+    bLivingRoomDiningRightRelay := GVL_LivingRoomSimulation.bDiningRightRelay,
+    bKitchenMiddleSpotRelay := GVL_KitchenSimulation.bMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := GVL_KitchenSimulation.bOuterSpotsRelay,
+    bKitchenIslandLeftRelay := GVL_KitchenSimulation.bIslandLeftRelay,
+    bKitchenIslandRightRelay := GVL_KitchenSimulation.bIslandRightRelay,
+    bStaircaseMainRelay := GVL_StaircaseSimulation.bMainRelay
 );
 
 IF bHomeInitialized THEN

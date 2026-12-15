@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_Location_LivingRoom" Id="{32a2a26f-1dc8-4aa9-a8b5-e9bf862b513b}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Location_LivingRoom
+VAR_INPUT
+    stInputs : ST_LivingRoomInputs;
+    stCommand : ST_LightCommand;
+END_VAR
+VAR_OUTPUT
+    stOutputs : ST_LivingRoomOutputs;
+    aLights : ARRAY[1..4] OF ST_LightInfo;
+END_VAR
+VAR CONSTANT
+    cLocationId : STRING(16) := 'H.01-05';
+    {attribute 'TcEncoding' := 'UTF-8'}
+    cLocationName : STRING(64) := UTF8#'Salon';
+    cMainId : STRING(16) := 'main';
+    cDiningId : STRING(16) := 'dining';
+    cDiningLeftId : STRING(16) := 'dining_left';
+    cDiningRightId : STRING(16) := 'dining_right';
+END_VAR
+VAR
+    fbMain : FB_Light;
+    fbDiningLeft : FB_Light;
+    fbDiningRight : FB_Light;
+    bMainArmed : BOOL;
+    bDiningArmed : BOOL;
+    bKitchenDiningArmed : BOOL;
+    bKitchenMainArmed : BOOL;
+    bTerraceDiningArmed : BOOL;
+    bTerraceMainArmed : BOOL;
+    bMainEdge : BOOL;
+    bDiningEdge : BOOL;
+    bKitchenDiningEdge : BOOL;
+    bKitchenMainEdge : BOOL;
+    bTerraceDiningEdge : BOOL;
+    bTerraceMainEdge : BOOL;
+    bDiningTargetOn : BOOL;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[bMainEdge := stInputs.bMainButton AND bMainArmed;
+IF stInputs.bMainButton THEN bMainArmed := FALSE; ELSE bMainArmed := TRUE; END_IF
+bDiningEdge := stInputs.bDiningButton AND bDiningArmed;
+IF stInputs.bDiningButton THEN bDiningArmed := FALSE; ELSE bDiningArmed := TRUE; END_IF
+bKitchenDiningEdge := stInputs.bKitchenDiningButton AND bKitchenDiningArmed;
+IF stInputs.bKitchenDiningButton THEN bKitchenDiningArmed := FALSE; ELSE bKitchenDiningArmed := TRUE; END_IF
+bKitchenMainEdge := stInputs.bKitchenMainButton AND bKitchenMainArmed;
+IF stInputs.bKitchenMainButton THEN bKitchenMainArmed := FALSE; ELSE bKitchenMainArmed := TRUE; END_IF
+bTerraceDiningEdge := stInputs.bTerraceDiningButton AND bTerraceDiningArmed;
+IF stInputs.bTerraceDiningButton THEN bTerraceDiningArmed := FALSE; ELSE bTerraceDiningArmed := TRUE; END_IF
+bTerraceMainEdge := stInputs.bTerraceMainButton AND bTerraceMainArmed;
+IF stInputs.bTerraceMainButton THEN bTerraceMainArmed := FALSE; ELSE bTerraceMainArmed := TRUE; END_IF
+bDiningEdge := bDiningEdge OR bKitchenDiningEdge OR bTerraceDiningEdge;
+bMainEdge := bMainEdge OR bKitchenMainEdge OR bTerraceMainEdge;
+
+bDiningTargetOn := stCommand.bTargetOn;
+IF bDiningEdge THEN bDiningTargetOn := NOT (fbDiningLeft.bOn OR fbDiningRight.bOn); END_IF
+fbMain(bToggle := bMainEdge, bSetValid := stCommand.bValid AND stCommand.sLocationId = cLocationId AND stCommand.sLightId = cMainId, bTargetOn := stCommand.bTargetOn);
+fbDiningLeft(bToggle := FALSE, bSetValid := bDiningEdge OR (stCommand.bValid AND stCommand.sLocationId = cLocationId AND (stCommand.sLightId = cDiningId OR stCommand.sLightId = cDiningLeftId)), bTargetOn := bDiningTargetOn);
+fbDiningRight(bToggle := FALSE, bSetValid := bDiningEdge OR (stCommand.bValid AND stCommand.sLocationId = cLocationId AND (stCommand.sLightId = cDiningId OR stCommand.sLightId = cDiningRightId)), bTargetOn := bDiningTargetOn);
+stOutputs.bMainRelay := fbMain.bOn;
+stOutputs.bDiningLeftRelay := fbDiningLeft.bOn;
+stOutputs.bDiningRightRelay := fbDiningRight.bOn;
+
+aLights[1].sLocationId := cLocationId; aLights[1].sLocationName := cLocationName; aLights[1].sId := cMainId; aLights[1].sName := UTF8#'Oświetlenie główne'; aLights[1].bOn := stOutputs.bMainRelay;
+aLights[2].sLocationId := cLocationId; aLights[2].sLocationName := cLocationName; aLights[2].sId := cDiningId; aLights[2].sName := UTF8#'Oświetlenie stołu'; aLights[2].bOn := stOutputs.bDiningLeftRelay OR stOutputs.bDiningRightRelay;
+aLights[3].sLocationId := cLocationId; aLights[3].sLocationName := cLocationName; aLights[3].sId := cDiningLeftId; aLights[3].sName := UTF8#'Lewa lampa stołu'; aLights[3].bOn := stOutputs.bDiningLeftRelay;
+aLights[4].sLocationId := cLocationId; aLights[4].sLocationName := cLocationName; aLights[4].sId := cDiningRightId; aLights[4].sName := UTF8#'Prawa lampa stołu'; aLights[4].bOn := stOutputs.bDiningRightRelay;]]></ST></Implementation>
+  </POU>
+</TcPlcObject>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1"><GVL Name="GVL_KitchenSimulation" Id="{8172ae38-b52e-4ccf-8bd0-a6491dbcfa51}"><Declaration><![CDATA[VAR_GLOBAL
+    bHallKitchenButton : BOOL;
+    bUpperKitchenButton : BOOL;
+    bLowerKitchenButton : BOOL;
+    bAdditionalKitchenButton : BOOL;
+    bHallIslandButton : BOOL;
+    bUpperIslandButton : BOOL;
+    bLowerIslandButton : BOOL;
+    bMiddleSpotRelay : BOOL;
+    bOuterSpotsRelay : BOOL;
+    bIslandLeftRelay : BOOL;
+    bIslandRightRelay : BOOL;
+END_VAR]]></Declaration></GVL></TcPlcObject>

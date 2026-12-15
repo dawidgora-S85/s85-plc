@@ -8,7 +8,9 @@ END_VAR]]></Declaration>
       <ST><![CDATA[MappingInputs();
 MappingOutputs();
 FullChain();
-HallSimulationChain();]]></ST>
+HallSimulationChain();
+NewLightingSimulationChain();
+PairMappingMatrix();]]></ST>
     </Implementation>
     <Method Name="MappingInputs" Id="{0F2458A0-E5CC-483B-81E8-0485F0595D09}">
       <Declaration><![CDATA[METHOD PRIVATE MappingInputs
@@ -17,6 +19,20 @@ VAR
     bWorkshopButton : BOOL;
     bEntrywayLowerButton : BOOL;
     bEntrywayUpperButton : BOOL;
+    bBathroomCabinetButton : BOOL;
+    bBathroomMainButton : BOOL;
+    bHallStairsButton : BOOL;
+    bLivingRoomMainButton : BOOL;
+    bLivingRoomDiningButton : BOOL;
+    bTerraceChannel1 : BOOL;
+    bTerraceChannel2 : BOOL;
+    bKitchenHallButton : BOOL;
+    bKitchenUpperButton : BOOL;
+    bKitchenLowerButton : BOOL;
+    bKitchenAdditionalButton : BOOL;
+    bKitchenHallIslandButton : BOOL;
+    bKitchenUpperIslandButton : BOOL;
+    bKitchenLowerIslandButton : BOOL;
     stInputs : ST_HomeInputs;
 END_VAR]]></Declaration>
       <Implementation>
@@ -57,14 +73,59 @@ AssertTrue(Condition := NOT stInputs.Entryway.bUpperButton, Message := 'Entryway
 
 bEntrywayLowerButton := FALSE;
 bEntrywayUpperButton := TRUE;
+bBathroomCabinetButton := TRUE;
 fbInputs(
     bWorkshopButton := bWorkshopButton,
     bEntrywayLowerButton := bEntrywayLowerButton,
     bEntrywayUpperButton := bEntrywayUpperButton,
+    bBathroomCabinetButton := bBathroomCabinetButton,
     stInputs => stInputs);
 AssertTrue(Condition := NOT stInputs.Workshop.bButton, Message := 'Workshop button remains low');
 AssertTrue(Condition := NOT stInputs.Entryway.bLowerButton, Message := 'Entryway button remains low');
 AssertTrue(Condition := stInputs.Entryway.bUpperButton, Message := 'Entryway upper button maps high');
+AssertTrue(Condition := stInputs.Bathroom.bCabinetButton, Message := 'Bathroom cabinet button maps high');
+bBathroomMainButton := TRUE;
+bHallStairsButton := TRUE;
+bLivingRoomMainButton := TRUE;
+bLivingRoomDiningButton := TRUE;
+bTerraceChannel1 := TRUE;
+bTerraceChannel2 := TRUE;
+bKitchenHallButton := TRUE;
+bKitchenUpperButton := TRUE;
+bKitchenLowerButton := TRUE;
+bKitchenAdditionalButton := TRUE;
+bKitchenHallIslandButton := TRUE;
+bKitchenUpperIslandButton := TRUE;
+bKitchenLowerIslandButton := TRUE;
+fbInputs(
+    bWorkshopButton := bWorkshopButton,
+    bEntrywayLowerButton := bEntrywayLowerButton,
+    bEntrywayUpperButton := bEntrywayUpperButton,
+    bHallUpperButton := FALSE,
+    bHallLowerButton := FALSE,
+    bBathroomCabinetButton := bBathroomCabinetButton,
+    bBathroomMainButton := bBathroomMainButton,
+    bHallStairsButton := bHallStairsButton,
+    bLivingRoomMainButton := bLivingRoomMainButton,
+    bLivingRoomDiningButton := bLivingRoomDiningButton,
+    bTerraceChannel1 := bTerraceChannel1,
+    bTerraceChannel2 := bTerraceChannel2,
+    bKitchenHallButton := bKitchenHallButton,
+    bKitchenUpperButton := bKitchenUpperButton,
+    bKitchenLowerButton := bKitchenLowerButton,
+    bKitchenAdditionalButton := bKitchenAdditionalButton,
+    bKitchenHallIslandButton := bKitchenHallIslandButton,
+    bKitchenUpperIslandButton := bKitchenUpperIslandButton,
+    bKitchenLowerIslandButton := bKitchenLowerIslandButton,
+    stInputs => stInputs);
+AssertTrue(Condition := stInputs.Bathroom.bMainButton, Message := 'Bathroom main button maps high');
+AssertTrue(Condition := stInputs.Hall.bStairsButton, Message := 'Hall stairs button maps high');
+AssertTrue(Condition := stInputs.LivingRoom.bMainButton AND stInputs.LivingRoom.bDiningButton, Message := 'Both raw stairs channels map to LivingRoom actions');
+AssertTrue(Condition := stInputs.LivingRoom.bTerraceDiningButton AND stInputs.LivingRoom.bTerraceMainButton, Message := 'Terrace channels map to independent LivingRoom actions');
+AssertTrue(Condition := stInputs.Kitchen.bHallKitchenButton AND stInputs.Kitchen.bUpperKitchenButton AND stInputs.Kitchen.bAdditionalKitchenButton, Message := 'Mapped Kitchen spots and additional button map high');
+AssertTrue(Condition := stInputs.Kitchen.bHallIslandButton AND stInputs.Kitchen.bUpperIslandButton, Message := 'Mapped Kitchen island buttons map high');
+AssertFalse(Condition := stInputs.Kitchen.bLowerKitchenButton OR stInputs.Kitchen.bLowerIslandButton, Message := 'Legacy lower raw channels do not create mapped lower actions');
+AssertTrue(Condition := stInputs.LivingRoom.bKitchenDiningButton AND stInputs.LivingRoom.bKitchenMainButton, Message := 'Legacy lower channels map to LivingRoom dining and main');
 
 TEST_FINISHED();]]></ST>
       </Implementation>
@@ -79,6 +140,16 @@ VAR
     bEntrywayTemporaryLightRelay : BOOL;
     bHallOuterSpotsRelay : BOOL;
     bHallMiddleSpotRelay : BOOL;
+    bBathroomMainRelay : BOOL;
+    bBathroomMirrorRelay : BOOL;
+    bLivingRoomMainRelay : BOOL;
+    bLivingRoomDiningLeftRelay : BOOL;
+    bLivingRoomDiningRightRelay : BOOL;
+    bKitchenMiddleSpotRelay : BOOL;
+    bKitchenOuterSpotsRelay : BOOL;
+    bKitchenIslandLeftRelay : BOOL;
+    bKitchenIslandRightRelay : BOOL;
+    bStaircaseRelay : BOOL;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[TEST('Simulation outputs map all relay fields');
@@ -88,35 +159,95 @@ bEntrywayLightRelay := TRUE;
 bEntrywayTemporaryLightRelay := TRUE;
 bHallOuterSpotsRelay := TRUE;
 bHallMiddleSpotRelay := TRUE;
+bBathroomMainRelay := TRUE;
+bBathroomMirrorRelay := TRUE;
 stOutputs.Workshop.bLightRelay := FALSE;
 stOutputs.Entryway.bLightRelay := FALSE;
 stOutputs.Entryway.bTemporaryLightRelay := FALSE;
 stOutputs.Hall.bOuterSpotsRelay := FALSE;
 stOutputs.Hall.bMiddleSpotRelay := FALSE;
+stOutputs.Bathroom.bMainRelay := FALSE;
+stOutputs.Bathroom.bMirrorRelay := FALSE;
+stOutputs.LivingRoom.bMainRelay := FALSE;
+stOutputs.LivingRoom.bDiningLeftRelay := FALSE;
+stOutputs.LivingRoom.bDiningRightRelay := FALSE;
+stOutputs.Kitchen.bMiddleSpotRelay := FALSE;
+stOutputs.Kitchen.bOuterSpotsRelay := FALSE;
+stOutputs.Kitchen.bIslandLeftRelay := FALSE;
+stOutputs.Kitchen.bIslandRightRelay := FALSE;
+stOutputs.Staircase.bMainRelay := FALSE;
 fbOutputs(
     stOutputs := stOutputs,
     bWorkshopLightRelay := bWorkshopLightRelay,
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 AssertTrue(Condition := NOT bWorkshopLightRelay, Message := 'Workshop relay maps low');
 AssertTrue(Condition := NOT bEntrywayLightRelay, Message := 'Entryway relay maps low');
 AssertTrue(Condition := NOT bEntrywayTemporaryLightRelay, Message := 'Entryway temporary relay maps low');
+AssertTrue(Condition := NOT bBathroomMainRelay AND NOT bBathroomMirrorRelay, Message := 'Bathroom relays map low');
+AssertTrue(Condition := NOT bLivingRoomMainRelay AND NOT bLivingRoomDiningLeftRelay AND NOT bLivingRoomDiningRightRelay, Message := 'LivingRoom relays map low');
+AssertTrue(Condition := NOT bKitchenMiddleSpotRelay AND NOT bKitchenOuterSpotsRelay AND NOT bKitchenIslandLeftRelay AND NOT bKitchenIslandRightRelay, Message := 'Kitchen relays map low');
+AssertFalse(Condition := bStaircaseRelay, Message := 'Staircase relay maps low');
 
 stOutputs.Workshop.bLightRelay := TRUE;
+stOutputs.Bathroom.bMainRelay := TRUE;
+stOutputs.Bathroom.bMirrorRelay := TRUE;
+stOutputs.LivingRoom.bMainRelay := TRUE;
+stOutputs.LivingRoom.bDiningLeftRelay := TRUE;
+stOutputs.LivingRoom.bDiningRightRelay := TRUE;
+stOutputs.Kitchen.bMiddleSpotRelay := TRUE;
+stOutputs.Kitchen.bOuterSpotsRelay := TRUE;
+stOutputs.Kitchen.bIslandLeftRelay := TRUE;
+stOutputs.Kitchen.bIslandRightRelay := TRUE;
+stOutputs.Staircase.bMainRelay := TRUE;
 fbOutputs(
     stOutputs := stOutputs,
     bWorkshopLightRelay := bWorkshopLightRelay,
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 AssertTrue(Condition := bWorkshopLightRelay, Message := 'Workshop relay maps high');
+AssertTrue(Condition := bBathroomMainRelay AND bBathroomMirrorRelay, Message := 'Bathroom relays map high');
+AssertTrue(Condition := bLivingRoomMainRelay AND bLivingRoomDiningLeftRelay AND bLivingRoomDiningRightRelay, Message := 'LivingRoom relays map high');
+AssertTrue(Condition := bKitchenMiddleSpotRelay AND bKitchenOuterSpotsRelay AND bKitchenIslandLeftRelay AND bKitchenIslandRightRelay, Message := 'Kitchen relays map high');
+AssertTrue(Condition := bStaircaseRelay, Message := 'Staircase relay maps high');
 AssertTrue(Condition := NOT bEntrywayLightRelay, Message := 'Entryway relay remains low');
 AssertTrue(Condition := NOT bEntrywayTemporaryLightRelay, Message := 'Entryway temporary relay remains low');
 
 stOutputs.Workshop.bLightRelay := FALSE;
+stOutputs.Bathroom.bMainRelay := FALSE;
+stOutputs.Bathroom.bMirrorRelay := FALSE;
+stOutputs.LivingRoom.bMainRelay := FALSE;
+stOutputs.LivingRoom.bDiningLeftRelay := FALSE;
+stOutputs.LivingRoom.bDiningRightRelay := FALSE;
+stOutputs.Kitchen.bMiddleSpotRelay := FALSE;
+stOutputs.Kitchen.bOuterSpotsRelay := FALSE;
+stOutputs.Kitchen.bIslandLeftRelay := FALSE;
+stOutputs.Kitchen.bIslandRightRelay := FALSE;
+stOutputs.Staircase.bMainRelay := FALSE;
 stOutputs.Entryway.bLightRelay := TRUE;
 fbOutputs(
     stOutputs := stOutputs,
@@ -124,7 +255,17 @@ fbOutputs(
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 AssertTrue(Condition := NOT bWorkshopLightRelay, Message := 'Workshop relay remains low');
 AssertTrue(Condition := bEntrywayLightRelay, Message := 'Entryway relay maps high');
 AssertTrue(Condition := NOT bEntrywayTemporaryLightRelay, Message := 'Entryway temporary relay remains low');
@@ -137,7 +278,17 @@ fbOutputs(
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 AssertTrue(Condition := NOT bWorkshopLightRelay, Message := 'Workshop relay remains low');
 AssertTrue(Condition := NOT bEntrywayLightRelay, Message := 'Entryway relay remains low');
 AssertTrue(Condition := bEntrywayTemporaryLightRelay, Message := 'Entryway temporary relay maps high');
@@ -149,7 +300,17 @@ fbOutputs(
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 AssertTrue(Condition := NOT bWorkshopLightRelay, Message := 'Workshop relay maps low again');
 AssertTrue(Condition := NOT bEntrywayLightRelay, Message := 'Entryway relay maps low again');
 AssertTrue(Condition := NOT bEntrywayTemporaryLightRelay, Message := 'Entryway temporary relay maps low again');
@@ -173,6 +334,16 @@ VAR
     bEntrywayTemporaryLightRelay : BOOL;
     bHallOuterSpotsRelay : BOOL;
     bHallMiddleSpotRelay : BOOL;
+    bBathroomMainRelay : BOOL;
+    bBathroomMirrorRelay : BOOL;
+    bLivingRoomMainRelay : BOOL;
+    bLivingRoomDiningLeftRelay : BOOL;
+    bLivingRoomDiningRightRelay : BOOL;
+    bKitchenMiddleSpotRelay : BOOL;
+    bKitchenOuterSpotsRelay : BOOL;
+    bKitchenIslandLeftRelay : BOOL;
+    bKitchenIslandRightRelay : BOOL;
+    bStaircaseRelay : BOOL;
     bExpectedWorkshopRelay : BOOL;
     bExpectedEntrywayRelay : BOOL;
     bExpectedEntrywayTemporaryRelay : BOOL;
@@ -187,6 +358,8 @@ bEntrywayLightRelay := TRUE;
 bEntrywayTemporaryLightRelay := TRUE;
 bHallOuterSpotsRelay := TRUE;
 bHallMiddleSpotRelay := TRUE;
+bBathroomMainRelay := TRUE;
+bBathroomMirrorRelay := TRUE;
 
 FOR nCircuit := 1 TO 3 DO
     FOR nStep := 0 TO 4 DO
@@ -218,7 +391,17 @@ FOR nCircuit := 1 TO 3 DO
             bEntrywayLightRelay := bEntrywayLightRelay,
             bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
             bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-            bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+            bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+            bBathroomMainRelay := bBathroomMainRelay,
+            bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 
         AssertTrue(Condition := stOutputs.Workshop.bLightRelay = bExpectedWorkshopRelay, Message := 'Core workshop relay follows its button sequence');
         AssertTrue(Condition := stOutputs.Entryway.bLightRelay = bExpectedEntrywayRelay, Message := 'Core entryway relay follows its button sequence');
@@ -247,6 +430,16 @@ VAR
     bEntrywayTemporaryLightRelay : BOOL;
     bHallOuterSpotsRelay : BOOL;
     bHallMiddleSpotRelay : BOOL;
+    bBathroomMainRelay : BOOL;
+    bBathroomMirrorRelay : BOOL;
+    bLivingRoomMainRelay : BOOL;
+    bLivingRoomDiningLeftRelay : BOOL;
+    bLivingRoomDiningRightRelay : BOOL;
+    bKitchenMiddleSpotRelay : BOOL;
+    bKitchenOuterSpotsRelay : BOOL;
+    bKitchenIslandLeftRelay : BOOL;
+    bKitchenIslandRightRelay : BOOL;
+    bStaircaseRelay : BOOL;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[TEST('Hall simulation adapters propagate private inputs through Core to private relay endpoints');
@@ -267,7 +460,17 @@ fbOutputs(
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 
 bHallLowerButton := TRUE;
 fbInputs(
@@ -284,7 +487,17 @@ fbOutputs(
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 AssertTrue(Condition := bEntrywayLightRelay, Message := 'Hall lower button reaches private Entryway endpoint');
 
 bHallLowerButton := FALSE;
@@ -303,11 +516,353 @@ fbOutputs(
     bEntrywayLightRelay := bEntrywayLightRelay,
     bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
     bHallOuterSpotsRelay := bHallOuterSpotsRelay,
-    bHallMiddleSpotRelay := bHallMiddleSpotRelay);
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
 AssertTrue(Condition := bHallOuterSpotsRelay AND bHallMiddleSpotRelay, Message := 'Hall upper reaches both private spot endpoints');
 AssertTrue(Condition := bEntrywayLightRelay, Message := 'Hall upper leaves Entryway endpoint unchanged');
 
 TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="NewLightingSimulationChain" Id="{1fc3679d-60cd-4870-af3c-a09239d858ae}">
+      <Declaration><![CDATA[METHOD PRIVATE NewLightingSimulationChain
+VAR
+    fbInputs : FB_SimulationInputs;
+    fbHome : FB_Home;
+    fbOutputs : FB_SimulationOutputs;
+    stInputs : ST_HomeInputs;
+    stOutputs : ST_HomeOutputs;
+    bBathroomMainButton : BOOL;
+    bHallStairsButton : BOOL;
+    bLivingRoomMainButton : BOOL;
+    bLivingRoomDiningButton : BOOL;
+    bTerraceChannel1 : BOOL;
+    bTerraceChannel2 : BOOL;
+    bKitchenHallButton : BOOL;
+    bKitchenUpperButton : BOOL;
+    bKitchenLowerButton : BOOL;
+    bKitchenAdditionalButton : BOOL;
+    bKitchenHallIslandButton : BOOL;
+    bKitchenUpperIslandButton : BOOL;
+    bKitchenLowerIslandButton : BOOL;
+    bWorkshopLightRelay : BOOL;
+    bEntrywayLightRelay : BOOL;
+    bEntrywayTemporaryLightRelay : BOOL;
+    bHallOuterSpotsRelay : BOOL;
+    bHallMiddleSpotRelay : BOOL;
+    bBathroomMainRelay : BOOL;
+    bBathroomMirrorRelay : BOOL;
+    bLivingRoomMainRelay : BOOL;
+    bLivingRoomDiningLeftRelay : BOOL;
+    bLivingRoomDiningRightRelay : BOOL;
+    bKitchenMiddleSpotRelay : BOOL;
+    bKitchenOuterSpotsRelay : BOOL;
+    bKitchenIslandLeftRelay : BOOL;
+    bKitchenIslandRightRelay : BOOL;
+    bStaircaseRelay : BOOL;
+    stCommand : ST_LightCommand;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('New private simulation bindings propagate through Core to all new relay endpoints');
+
+bBathroomMainButton := TRUE;
+bHallStairsButton := TRUE;
+bLivingRoomMainButton := TRUE;
+bLivingRoomDiningButton := TRUE;
+bKitchenHallButton := TRUE;
+bKitchenUpperButton := TRUE;
+bKitchenLowerButton := TRUE;
+bKitchenAdditionalButton := TRUE;
+bKitchenHallIslandButton := TRUE;
+bKitchenUpperIslandButton := TRUE;
+bKitchenLowerIslandButton := TRUE;
+fbInputs(
+    bWorkshopButton := FALSE,
+    bEntrywayLowerButton := FALSE,
+    bEntrywayUpperButton := FALSE,
+    bHallUpperButton := FALSE,
+    bHallLowerButton := FALSE,
+    bBathroomCabinetButton := FALSE,
+    bBathroomMainButton := bBathroomMainButton,
+    bHallStairsButton := bHallStairsButton,
+    bLivingRoomMainButton := bLivingRoomMainButton,
+    bLivingRoomDiningButton := bLivingRoomDiningButton,
+    bKitchenHallButton := bKitchenHallButton,
+    bKitchenUpperButton := bKitchenUpperButton,
+    bKitchenLowerButton := bKitchenLowerButton,
+    bKitchenAdditionalButton := bKitchenAdditionalButton,
+    bKitchenHallIslandButton := bKitchenHallIslandButton,
+    bKitchenUpperIslandButton := bKitchenUpperIslandButton,
+    bKitchenLowerIslandButton := bKitchenLowerIslandButton,
+    stInputs => stInputs);
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+fbOutputs(
+    stOutputs := stOutputs,
+    bWorkshopLightRelay := bWorkshopLightRelay,
+    bEntrywayLightRelay := bEntrywayLightRelay,
+    bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
+    bHallOuterSpotsRelay := bHallOuterSpotsRelay,
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
+AssertFalse(Condition := stOutputs.Bathroom.bMainRelay OR stOutputs.Hall.bOuterSpotsRelay OR stOutputs.Hall.bMiddleSpotRelay OR stOutputs.LivingRoom.bMainRelay OR stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay OR stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay OR stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'All startup-held new simulation inputs are ignored');
+
+bBathroomMainButton := FALSE;
+bHallStairsButton := FALSE;
+bLivingRoomMainButton := FALSE;
+bLivingRoomDiningButton := FALSE;
+bKitchenHallButton := FALSE;
+bKitchenUpperButton := FALSE;
+bKitchenLowerButton := FALSE;
+bKitchenAdditionalButton := FALSE;
+bKitchenHallIslandButton := FALSE;
+bKitchenUpperIslandButton := FALSE;
+bKitchenLowerIslandButton := FALSE;
+fbInputs(
+    bWorkshopButton := FALSE, bEntrywayLowerButton := FALSE, bEntrywayUpperButton := FALSE,
+    bHallUpperButton := FALSE, bHallLowerButton := FALSE, bBathroomCabinetButton := FALSE,
+    bBathroomMainButton := bBathroomMainButton, bHallStairsButton := bHallStairsButton,
+    bLivingRoomMainButton := bLivingRoomMainButton, bLivingRoomDiningButton := bLivingRoomDiningButton,
+    bKitchenHallButton := bKitchenHallButton, bKitchenUpperButton := bKitchenUpperButton,
+    bKitchenLowerButton := bKitchenLowerButton, bKitchenAdditionalButton := bKitchenAdditionalButton,
+    bKitchenHallIslandButton := bKitchenHallIslandButton, bKitchenUpperIslandButton := bKitchenUpperIslandButton,
+    bKitchenLowerIslandButton := bKitchenLowerIslandButton, stInputs => stInputs);
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+
+bBathroomMainButton := TRUE;
+bHallStairsButton := TRUE;
+bLivingRoomMainButton := TRUE;
+bLivingRoomDiningButton := TRUE;
+bKitchenHallButton := TRUE;
+bKitchenUpperButton := TRUE;
+bKitchenLowerButton := TRUE;
+bKitchenAdditionalButton := TRUE;
+bKitchenHallIslandButton := TRUE;
+bKitchenUpperIslandButton := TRUE;
+bKitchenLowerIslandButton := TRUE;
+fbInputs(
+    bWorkshopButton := FALSE, bEntrywayLowerButton := FALSE, bEntrywayUpperButton := FALSE,
+    bHallUpperButton := FALSE, bHallLowerButton := FALSE, bBathroomCabinetButton := FALSE,
+    bBathroomMainButton := bBathroomMainButton, bHallStairsButton := bHallStairsButton,
+    bLivingRoomMainButton := bLivingRoomMainButton, bLivingRoomDiningButton := bLivingRoomDiningButton,
+    bKitchenHallButton := bKitchenHallButton, bKitchenUpperButton := bKitchenUpperButton,
+    bKitchenLowerButton := bKitchenLowerButton, bKitchenAdditionalButton := bKitchenAdditionalButton,
+    bKitchenHallIslandButton := bKitchenHallIslandButton, bKitchenUpperIslandButton := bKitchenUpperIslandButton,
+    bKitchenLowerIslandButton := bKitchenLowerIslandButton, stInputs => stInputs);
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+fbOutputs(
+    stOutputs := stOutputs,
+    bWorkshopLightRelay := bWorkshopLightRelay,
+    bEntrywayLightRelay := bEntrywayLightRelay,
+    bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
+    bHallOuterSpotsRelay := bHallOuterSpotsRelay,
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
+AssertTrue(Condition := bBathroomMainRelay, Message := 'Bathroom main simulation input reaches its output endpoint');
+AssertTrue(Condition := bHallOuterSpotsRelay AND bHallMiddleSpotRelay, Message := 'Hall stairs simulation input reaches both Hall output endpoints');
+AssertTrue(Condition := bLivingRoomMainRelay AND bLivingRoomDiningLeftRelay AND bLivingRoomDiningRightRelay, Message := 'LivingRoom buttons reach all private relay endpoints');
+AssertTrue(Condition := bKitchenMiddleSpotRelay AND bKitchenOuterSpotsRelay AND bKitchenIslandLeftRelay AND bKitchenIslandRightRelay, Message := 'Simultaneous Kitchen and Island inputs reach all seven new relay endpoints');
+
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+fbOutputs(
+    stOutputs := stOutputs,
+    bWorkshopLightRelay := bWorkshopLightRelay,
+    bEntrywayLightRelay := bEntrywayLightRelay,
+    bEntrywayTemporaryLightRelay := bEntrywayTemporaryLightRelay,
+    bHallOuterSpotsRelay := bHallOuterSpotsRelay,
+    bHallMiddleSpotRelay := bHallMiddleSpotRelay,
+    bBathroomMainRelay := bBathroomMainRelay,
+    bBathroomMirrorRelay := bBathroomMirrorRelay,
+    bLivingRoomMainRelay := bLivingRoomMainRelay,
+    bLivingRoomDiningLeftRelay := bLivingRoomDiningLeftRelay,
+    bLivingRoomDiningRightRelay := bLivingRoomDiningRightRelay,
+    bKitchenMiddleSpotRelay := bKitchenMiddleSpotRelay,
+    bKitchenOuterSpotsRelay := bKitchenOuterSpotsRelay,
+    bKitchenIslandLeftRelay := bKitchenIslandLeftRelay,
+    bKitchenIslandRightRelay := bKitchenIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
+AssertTrue(Condition := bLivingRoomMainRelay AND bLivingRoomDiningLeftRelay AND bLivingRoomDiningRightRelay AND bKitchenMiddleSpotRelay AND bKitchenOuterSpotsRelay AND bKitchenIslandLeftRelay AND bKitchenIslandRightRelay, Message := 'Holding all new simulation inputs does not repeat their relay toggles');
+
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PairMappingMatrix" Id="{2e4c962a-b6c4-42aa-9b55-f9bd284d1a21}">
+      <Declaration><![CDATA[METHOD PRIVATE PairMappingMatrix
+VAR
+    nPair : INT;
+    nOrientation : INT;
+    nChannel : INT;
+    bCasePassed : BOOL;
+    sCaseMessage : STRING(100);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('Every mapped button pair handles both channel orientations and isolated raw edges');
+FOR nPair := 1 TO 5 DO
+    FOR nOrientation := 0 TO 1 DO
+        FOR nChannel := 1 TO 2 DO
+            bCasePassed := PairMappingCase(nPair := nPair, nOrientation := nOrientation, nChannel := nChannel);
+            sCaseMessage := CONCAT(CONCAT(CONCAT('Pair ', INT_TO_STRING(nPair)), CONCAT(', orientation ', INT_TO_STRING(nOrientation))), CONCAT(', channel ', INT_TO_STRING(nChannel)));
+            AssertTrue(Condition := bCasePassed, Message := sCaseMessage);
+        END_FOR;
+    END_FOR;
+END_FOR;
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PairMappingCase" Id="{58ec8669-af1a-4c2c-9e55-185b2e8e69c6}">
+      <Declaration><![CDATA[METHOD PRIVATE PairMappingCase : BOOL
+VAR_INPUT
+    nPair : INT;
+    nOrientation : INT;
+    nChannel : INT;
+END_VAR
+VAR
+    fbInputs : FB_SimulationInputs;
+    fbHome : FB_Home;
+    fbOutputs : FB_SimulationOutputs;
+    stMapping : ST_ButtonMapping;
+    stInputs : ST_HomeInputs;
+    stOutputs : ST_HomeOutputs;
+    bRaw1 : BOOL;
+    bRaw2 : BOOL;
+    bTerrace1 : BOOL;
+    bTerrace2 : BOOL;
+    bLivingMain : BOOL;
+    bLivingDining : BOOL;
+    bKitchenUpper : BOOL;
+    bKitchenUpperIsland : BOOL;
+    bKitchenLower : BOOL;
+    bKitchenLowerIsland : BOOL;
+    bKitchenHall : BOOL;
+    bKitchenHallIsland : BOOL;
+    bDiningExpected : BOOL;
+    bSalonExpected : BOOL;
+    bSpotsExpected : BOOL;
+    bIslandExpected : BOOL;
+    bExpectedOn : BOOL;
+    bRawActive : BOOL;
+    bCasePassed : BOOL;
+    bWorkshopRelay : BOOL;
+    bEntrywayRelay : BOOL;
+    bEntrywayTemporaryRelay : BOOL;
+    bHallOuterRelay : BOOL;
+    bHallMiddleRelay : BOOL;
+    bBathroomMainRelay : BOOL;
+    bBathroomMirrorRelay : BOOL;
+    bLivingMainRelay : BOOL;
+    bDiningLeftRelay : BOOL;
+    bDiningRightRelay : BOOL;
+    bKitchenMiddleRelay : BOOL;
+    bKitchenOuterRelay : BOOL;
+    bIslandLeftRelay : BOOL;
+    bIslandRightRelay : BOOL;
+    bStaircaseRelay : BOOL;
+    nStep : INT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[bCasePassed := TRUE;
+stMapping.bSwapP01e := FALSE;
+stMapping.bSwapP02e := FALSE;
+stMapping.bSwapP09d := FALSE;
+stMapping.bSwapStairsMiddle := FALSE;
+stMapping.bSwapStairsBottom := FALSE;
+CASE nPair OF
+    1: stMapping.bSwapP01e := nOrientation = 1;
+    2: stMapping.bSwapP02e := nOrientation = 1;
+    3: stMapping.bSwapP09d := nOrientation = 1;
+    4: stMapping.bSwapStairsMiddle := nOrientation = 1;
+    5: stMapping.bSwapStairsBottom := nOrientation = 1;
+END_CASE;
+bIslandExpected := FALSE; bSpotsExpected := FALSE; bDiningExpected := FALSE; bSalonExpected := FALSE;
+IF nPair = 1 THEN
+    bIslandExpected := (nChannel = 1) XOR (nOrientation = 1);
+    bSpotsExpected := NOT bIslandExpected;
+ELSIF nPair = 5 THEN
+    bSpotsExpected := (nChannel = 1) XOR (nOrientation = 1);
+    bIslandExpected := NOT bSpotsExpected;
+ELSE
+    bDiningExpected := (nChannel = 1) XOR (nOrientation = 1);
+    bSalonExpected := NOT bDiningExpected;
+END_IF;
+FOR nStep := 1 TO 8 DO
+    bRaw1 := FALSE; bRaw2 := FALSE; bTerrace1 := FALSE; bTerrace2 := FALSE;
+    bLivingMain := FALSE; bLivingDining := FALSE; bKitchenUpper := FALSE; bKitchenUpperIsland := FALSE;
+    bKitchenLower := FALSE; bKitchenLowerIsland := FALSE; bKitchenHall := FALSE; bKitchenHallIsland := FALSE;
+    bExpectedOn := (nStep = 4) OR (nStep = 5) OR (nStep = 6);
+    bRawActive := (nStep = 1) OR (nStep = 2) OR (nStep = 4) OR (nStep = 5) OR (nStep = 7);
+    IF bRawActive THEN
+        CASE nPair OF
+            1: IF nChannel = 1 THEN bKitchenUpper := TRUE; ELSE bKitchenUpperIsland := TRUE; END_IF;
+            2: IF nChannel = 1 THEN bKitchenLower := TRUE; ELSE bKitchenLowerIsland := TRUE; END_IF;
+            3: IF nChannel = 1 THEN bTerrace1 := TRUE; ELSE bTerrace2 := TRUE; END_IF;
+            4: IF nChannel = 1 THEN bLivingMain := TRUE; ELSE bLivingDining := TRUE; END_IF;
+            5: IF nChannel = 1 THEN bKitchenHall := TRUE; ELSE bKitchenHallIsland := TRUE; END_IF;
+        END_CASE;
+    END_IF;
+    fbInputs(bWorkshopButton := FALSE, bEntrywayLowerButton := FALSE, bEntrywayUpperButton := FALSE,
+        bHallUpperButton := FALSE, bHallLowerButton := FALSE, bBathroomCabinetButton := FALSE,
+        bBathroomMainButton := FALSE, bHallStairsButton := FALSE, stMapping := stMapping,
+        bLivingRoomMainButton := bLivingMain, bLivingRoomDiningButton := bLivingDining,
+        bTerraceChannel1 := bTerrace1, bTerraceChannel2 := bTerrace2,
+        bKitchenHallButton := bKitchenHall, bKitchenUpperButton := bKitchenUpper,
+        bKitchenLowerButton := bKitchenLower, bKitchenAdditionalButton := FALSE,
+        bKitchenHallIslandButton := bKitchenHallIsland, bKitchenUpperIslandButton := bKitchenUpperIsland,
+        bKitchenLowerIslandButton := bKitchenLowerIsland, stInputs => stInputs);
+    fbHome(stInputs := stInputs, stOutputs => stOutputs);
+    fbOutputs(stOutputs := stOutputs, bWorkshopLightRelay := bWorkshopRelay,
+        bEntrywayLightRelay := bEntrywayRelay, bEntrywayTemporaryLightRelay := bEntrywayTemporaryRelay,
+        bHallOuterSpotsRelay := bHallOuterRelay, bHallMiddleSpotRelay := bHallMiddleRelay,
+        bBathroomMainRelay := bBathroomMainRelay, bBathroomMirrorRelay := bBathroomMirrorRelay,
+        bLivingRoomMainRelay := bLivingMainRelay, bLivingRoomDiningLeftRelay := bDiningLeftRelay,
+        bLivingRoomDiningRightRelay := bDiningRightRelay, bKitchenMiddleSpotRelay := bKitchenMiddleRelay,
+        bKitchenOuterSpotsRelay := bKitchenOuterRelay, bKitchenIslandLeftRelay := bIslandLeftRelay,
+        bKitchenIslandRightRelay := bIslandRightRelay,
+             bStaircaseMainRelay := bStaircaseRelay);
+    bCasePassed := bCasePassed AND (stOutputs.LivingRoom.bDiningLeftRelay = (bDiningExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (stOutputs.LivingRoom.bDiningRightRelay = (bDiningExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (stOutputs.LivingRoom.bMainRelay = (bSalonExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (stOutputs.Kitchen.bMiddleSpotRelay = (bSpotsExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (stOutputs.Kitchen.bOuterSpotsRelay = (bSpotsExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (stOutputs.Kitchen.bIslandLeftRelay = (bIslandExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (stOutputs.Kitchen.bIslandRightRelay = (bIslandExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND NOT (stOutputs.Workshop.bLightRelay OR stOutputs.Entryway.bLightRelay OR stOutputs.Entryway.bTemporaryLightRelay OR stOutputs.Hall.bOuterSpotsRelay OR stOutputs.Hall.bMiddleSpotRelay OR stOutputs.Bathroom.bMainRelay OR stOutputs.Bathroom.bMirrorRelay);
+    bCasePassed := bCasePassed AND NOT (bWorkshopRelay OR bEntrywayRelay OR bEntrywayTemporaryRelay OR bHallOuterRelay OR bHallMiddleRelay OR bBathroomMainRelay OR bBathroomMirrorRelay);
+    bCasePassed := bCasePassed AND (bLivingMainRelay = (bSalonExpected AND bExpectedOn)) AND (bDiningLeftRelay = (bDiningExpected AND bExpectedOn)) AND (bDiningRightRelay = (bDiningExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (bKitchenMiddleRelay = (bSpotsExpected AND bExpectedOn)) AND (bKitchenOuterRelay = (bSpotsExpected AND bExpectedOn)) AND (bIslandLeftRelay = (bIslandExpected AND bExpectedOn)) AND (bIslandRightRelay = (bIslandExpected AND bExpectedOn));
+    bCasePassed := bCasePassed AND (stInputs.LivingRoom.bKitchenDiningButton = (bRawActive AND (nPair = 2) AND bDiningExpected));
+    bCasePassed := bCasePassed AND (stInputs.LivingRoom.bKitchenMainButton = (bRawActive AND (nPair = 2) AND bSalonExpected));
+    bCasePassed := bCasePassed AND (stInputs.LivingRoom.bTerraceDiningButton = (bRawActive AND (nPair = 3) AND bDiningExpected));
+    bCasePassed := bCasePassed AND (stInputs.LivingRoom.bTerraceMainButton = (bRawActive AND (nPair = 3) AND bSalonExpected));
+    bCasePassed := bCasePassed AND (stInputs.LivingRoom.bDiningButton = (bRawActive AND (nPair = 4) AND bDiningExpected));
+    bCasePassed := bCasePassed AND (stInputs.LivingRoom.bMainButton = (bRawActive AND (nPair = 4) AND bSalonExpected));
+END_FOR;
+PairMappingCase := bCasePassed;]]></ST>
       </Implementation>
     </Method>
   </POU>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1">
   <POU Name="FB_HardwareOutputs" Id="{734d95e1-63f5-4b5d-a283-35baa69a6c0e}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_HardwareOutputs
@@ -12,6 +12,16 @@ GVL_EntrywayIO.bLightRelay := stOutputs.Entryway.bLightRelay;
 GVL_EntrywayIO.bTemporaryLightRelay := stOutputs.Entryway.bTemporaryLightRelay;
 GVL_HallIO.bOuterSpotsRelay := stOutputs.Hall.bOuterSpotsRelay;
 GVL_HallIO.bMiddleSpotRelay := stOutputs.Hall.bMiddleSpotRelay;
+GVL_BathroomIO.bMainRelay := stOutputs.Bathroom.bMainRelay;
+GVL_BathroomIO.bMirrorRelay := stOutputs.Bathroom.bMirrorRelay;
+GVL_LivingRoomIO.bMainRelay := stOutputs.LivingRoom.bMainRelay;
+GVL_LivingRoomIO.bDiningLeftRelay := stOutputs.LivingRoom.bDiningLeftRelay;
+GVL_LivingRoomIO.bDiningRightRelay := stOutputs.LivingRoom.bDiningRightRelay;
+GVL_KitchenIO.bMiddleSpotRelay := stOutputs.Kitchen.bMiddleSpotRelay;
+GVL_KitchenIO.bOuterSpotsRelay := stOutputs.Kitchen.bOuterSpotsRelay;
+GVL_KitchenIO.bIslandLeftRelay := stOutputs.Kitchen.bIslandLeftRelay;
+GVL_KitchenIO.bIslandRightRelay := stOutputs.Kitchen.bIslandRightRelay;
+GVL_StaircaseIO.bMainRelay := stOutputs.Staircase.bMainRelay;
 ]]></ST>
     </Implementation>
   </POU>

@@ -31,35 +31,34 @@ VAR
     fbOuterSpots : FB_Light;
     fbMiddleSpot : FB_Light;
     bUpperButtonArmed : BOOL;
-    bUpperButtonToggle : BOOL;
+    bStairsButtonArmed : BOOL;
+    bUpperButtonEdge : BOOL;
+    bStairsButtonEdge : BOOL;
+    bGroupButtonPulse : BOOL;
     bTargetOn : BOOL;
 END_VAR]]></Declaration>
     <Implementation>
-      <ST><![CDATA[bUpperButtonToggle := FALSE;
-IF stInputs.bUpperButton THEN
-    IF bUpperButtonArmed THEN
-        bUpperButtonToggle := TRUE;
-    END_IF
-    bUpperButtonArmed := FALSE;
-ELSE
-    bUpperButtonArmed := TRUE;
-END_IF
+      <ST><![CDATA[bUpperButtonEdge := stInputs.bUpperButton AND bUpperButtonArmed;
+IF stInputs.bUpperButton THEN bUpperButtonArmed := FALSE; ELSE bUpperButtonArmed := TRUE; END_IF
+bStairsButtonEdge := stInputs.bStairsButton AND bStairsButtonArmed;
+IF stInputs.bStairsButton THEN bStairsButtonArmed := FALSE; ELSE bStairsButtonArmed := TRUE; END_IF
+bGroupButtonPulse := bUpperButtonEdge OR bStairsButtonEdge;
 
 bTargetOn := stCommand.bTargetOn;
-IF bUpperButtonToggle THEN
+IF bGroupButtonPulse THEN
     bTargetOn := NOT (fbOuterSpots.bOn OR fbMiddleSpot.bOn);
 END_IF
 
 fbOuterSpots(
     bToggle := FALSE,
-    bSetValid := bUpperButtonToggle OR
+    bSetValid := bGroupButtonPulse OR
         (stCommand.bValid AND (stCommand.sLocationId = cLocationId) AND
         ((stCommand.sLightId = cGroupLightId) OR (stCommand.sLightId = cOuterSpotsLightId))),
     bTargetOn := bTargetOn
 );
 fbMiddleSpot(
     bToggle := FALSE,
-    bSetValid := bUpperButtonToggle OR
+    bSetValid := bGroupButtonPulse OR
         (stCommand.bValid AND (stCommand.sLocationId = cLocationId) AND
         ((stCommand.sLightId = cGroupLightId) OR (stCommand.sLightId = cMiddleSpotLightId))),
     bTargetOn := bTargetOn

@@ -436,11 +436,15 @@ VAR
     bValid : BOOL;
     nCatalogCount : DINT;
 END_VAR]]></Declaration>
-      <Implementation><ST><![CDATA[TEST('Integration catalog count stays signed and rejects beyond sixteen before narrowing');
-IF TcUnit.IS_TEST_FINISHED('Integration catalog count stays signed and rejects beyond sixteen before narrowing') THEN RETURN; END_IF
-bValid := fbProbe.ValidateCatalogBoundsForTest(nLowerBound := 1, nUpperBound := 17, nCatalogCount => nCatalogCount);
-AssertFalse(Condition := bValid, Message := 'Seventeen catalog entries are rejected');
-AssertTrue(Condition := nCatalogCount = 17, Message := 'Seventeen-entry count is retained as DINT');
+      <Implementation><ST><![CDATA[TEST('Integration catalog count stays signed and rejects beyond thirty-two before narrowing');
+IF TcUnit.IS_TEST_FINISHED('Integration catalog count stays signed and rejects beyond thirty-two before narrowing') THEN RETURN; END_IF
+bValid := fbProbe.ValidateCatalogBoundsForTest(nLowerBound := 1, nUpperBound := 19, nCatalogCount => nCatalogCount);
+AssertTrue(Condition := bValid AND nCatalogCount = 19, Message := 'Complete nineteen-entry home catalog is accepted');
+bValid := fbProbe.ValidateCatalogBoundsForTest(nLowerBound := 1, nUpperBound := 32, nCatalogCount => nCatalogCount);
+AssertTrue(Condition := bValid AND nCatalogCount = 32, Message := 'Full thirty-two-entry catalog is accepted');
+bValid := fbProbe.ValidateCatalogBoundsForTest(nLowerBound := 1, nUpperBound := 33, nCatalogCount => nCatalogCount);
+AssertFalse(Condition := bValid, Message := 'Thirty-three catalog entries are rejected');
+AssertTrue(Condition := nCatalogCount = 33, Message := 'Thirty-three-entry count is retained as DINT');
 bValid := fbProbe.ValidateCatalogBoundsForTest(nLowerBound := 1, nUpperBound := 65536, nCatalogCount => nCatalogCount);
 AssertFalse(Condition := bValid, Message := 'Count beyond UINT capacity is rejected before narrowing');
 AssertTrue(Condition := nCatalogCount = 65536, Message := 'Large catalog count remains intact in DINT');

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_ButtonMapping" Id="{69ac4b75-a002-4715-91d7-dedcf9d8f4d8}">
+    <Declaration><![CDATA[TYPE ST_ButtonMapping :
+STRUCT
+    bSwapP01e : BOOL := FALSE;
+    bSwapP02e : BOOL := FALSE;
+    bSwapP09d : BOOL := FALSE;
+    bSwapStairsMiddle : BOOL := FALSE;
+    bSwapStairsBottom : BOOL := FALSE;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

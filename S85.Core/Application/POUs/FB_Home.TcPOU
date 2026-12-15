@@ -10,7 +10,7 @@ END_VAR
 
 VAR_OUTPUT
 	stOutputs : ST_HomeOutputs;
-    aLights : ARRAY[1..6] OF ST_LightInfo;
+    aLights : ARRAY[1..19] OF ST_LightInfo;
     bCatalogReady : BOOL;
     nLightCount : DINT := 0;
 END_VAR
@@ -19,6 +19,10 @@ VAR
     fbWorkshop : FB_Location_Workshop;
     fbEntryway : FB_Location_Entryway;
     fbHall : FB_Location_Hall;
+    fbBathroom : FB_Location_Bathroom;
+    fbLivingRoom : FB_Location_LivingRoom;
+    fbKitchen : FB_Location_Kitchen;
+    fbStaircase : FB_Location_Staircase;
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -41,6 +45,16 @@ fbHall(
     stOutputs => stOutputs.Hall
 );
 
+fbBathroom(
+    stInputs := stInputs.Bathroom,
+    stCommand := stCommand,
+    stOutputs => stOutputs.Bathroom
+);
+
+fbLivingRoom(stInputs := stInputs.LivingRoom, stCommand := stCommand, stOutputs => stOutputs.LivingRoom);
+fbKitchen(stInputs := stInputs.Kitchen, stCommand := stCommand, stOutputs => stOutputs.Kitchen);
+fbStaircase(stInputs := stInputs.Staircase, stCommand := stCommand, stOutputs => stOutputs.Staircase);
+
 bCatalogReady := FALSE;
 aLights[1] := fbWorkshop.stLight;
 aLights[2] := fbEntryway.aLights[1];
@@ -48,6 +62,19 @@ aLights[3] := fbEntryway.aLights[2];
 aLights[4] := fbHall.aLights[1];
 aLights[5] := fbHall.aLights[2];
 aLights[6] := fbHall.aLights[3];
+aLights[7] := fbBathroom.aLights[1];
+aLights[8] := fbBathroom.aLights[2];
+aLights[9] := fbLivingRoom.aLights[1];
+aLights[10] := fbLivingRoom.aLights[2];
+aLights[11] := fbLivingRoom.aLights[3];
+aLights[12] := fbLivingRoom.aLights[4];
+aLights[13] := fbKitchen.aLights[1];
+aLights[14] := fbKitchen.aLights[2];
+aLights[15] := fbKitchen.aLights[3];
+aLights[16] := fbKitchen.aLights[4];
+aLights[17] := fbKitchen.aLights[5];
+aLights[18] := fbKitchen.aLights[6];
+aLights[19] := fbStaircase.stLight;
 nLightCount := UPPER_BOUND(aLights, 1) - LOWER_BOUND(aLights, 1) + 1;
 bCatalogReady := TRUE;]]></ST>
     </Implementation>

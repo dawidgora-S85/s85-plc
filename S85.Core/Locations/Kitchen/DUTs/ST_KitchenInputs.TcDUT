@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_KitchenInputs" Id="{7d06fa92-1faf-4c9b-98ae-b1420108eac3}">
+    <Declaration><![CDATA[TYPE ST_KitchenInputs :
+STRUCT
+    bHallKitchenButton : BOOL;
+    bUpperKitchenButton : BOOL;
+    bLowerKitchenButton : BOOL;
+    bAdditionalKitchenButton : BOOL;
+    bHallIslandButton : BOOL;
+    bUpperIslandButton : BOOL;
+    bLowerIslandButton : BOOL;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_LivingRoomOutputs" Id="{9e989bd4-39a2-4310-ac45-a1c79969060c}">
+    <Declaration><![CDATA[TYPE ST_LivingRoomOutputs :
+STRUCT
+    bMainRelay : BOOL;
+    bDiningLeftRelay : BOOL;
+    bDiningRightRelay : BOOL;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

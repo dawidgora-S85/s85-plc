@@ -29,14 +29,14 @@ VAR_OUTPUT
 END_VAR
 VAR
     fbTopicMap : FB_MqttTopicMap;
-    aDesiredTopic : ARRAY[1..16] OF STRING(255);
-    aDesiredPayload : ARRAY[1..16] OF STRING(2047);
-    aDesiredObserved : ARRAY[1..16] OF BOOL;
-    aDesiredReplayPending : ARRAY[1..16] OF BOOL;
-    aDesiredPresent : ARRAY[1..16] OF BOOL;
-    aDesiredPublishAttempted : ARRAY[1..16] OF BOOL;
-    aDesiredLastAttempt : ARRAY[1..16] OF ULINT;
-    aDesiredAttemptCount : ARRAY[1..16] OF USINT;
+    aDesiredTopic : ARRAY[1..32] OF STRING(255);
+    aDesiredPayload : ARRAY[1..32] OF STRING(2047);
+    aDesiredObserved : ARRAY[1..32] OF BOOL;
+    aDesiredReplayPending : ARRAY[1..32] OF BOOL;
+    aDesiredPresent : ARRAY[1..32] OF BOOL;
+    aDesiredPublishAttempted : ARRAY[1..32] OF BOOL;
+    aDesiredLastAttempt : ARRAY[1..32] OF ULINT;
+    aDesiredAttemptCount : ARRAY[1..32] OF USINT;
     aOrphanTopic : ARRAY[1..32] OF STRING(255);
     aOrphanObserved : ARRAY[1..32] OF BOOL;
     aOrphanLastAttempt : ARRAY[1..32] OF ULINT;
@@ -49,14 +49,14 @@ VAR
     bNamespaceLocked : BOOL;
     bCachedTestNamespace : BOOL;
     bPlanValid : BOOL;
-    aNewTopic : ARRAY[1..16] OF STRING(255);
-    aNewPayload : ARRAY[1..16] OF STRING(2047);
-    aNewObserved : ARRAY[1..16] OF BOOL;
-    aNewReplayPending : ARRAY[1..16] OF BOOL;
-    aNewPresent : ARRAY[1..16] OF BOOL;
-    aNewPublishAttempted : ARRAY[1..16] OF BOOL;
-    aNewLastAttempt : ARRAY[1..16] OF ULINT;
-    aNewAttemptCount : ARRAY[1..16] OF USINT;
+    aNewTopic : ARRAY[1..32] OF STRING(255);
+    aNewPayload : ARRAY[1..32] OF STRING(2047);
+    aNewObserved : ARRAY[1..32] OF BOOL;
+    aNewReplayPending : ARRAY[1..32] OF BOOL;
+    aNewPresent : ARRAY[1..32] OF BOOL;
+    aNewPublishAttempted : ARRAY[1..32] OF BOOL;
+    aNewLastAttempt : ARRAY[1..32] OF ULINT;
+    aNewAttemptCount : ARRAY[1..32] OF USINT;
     nNewCount : UINT;
     nCatalogCount : DINT;
 END_VAR]]></Declaration>
@@ -359,7 +359,7 @@ nUpper := UPPER_BOUND(aLights, 1);
 nCount := nUpper - nLower + 1;
 IF nLightCount = -1 THEN nCatalogCount := nCount;
 ELSE nCatalogCount := nLightCount; END_IF
-IF (nCatalogCount < 0) OR (nCatalogCount > 16) OR (nCatalogCount > nCount) OR ((nCatalogCount = 0) AND (nLightCount <> 0)) THEN UpdateReadiness(); RETURN; END_IF
+IF (nCatalogCount < 0) OR (nCatalogCount > 32) OR (nCatalogCount > nCount) OR ((nCatalogCount = 0) AND (nLightCount <> 0)) THEN UpdateReadiness(); RETURN; END_IF
 IF bNamespaceLocked AND (bTestNamespace <> bCachedTestNamespace) THEN UpdateReadiness(); RETURN; END_IF
 (* Validate into scratch arrays before changing desired or orphan state. *)
 nNewCount := 0;
@@ -446,7 +446,7 @@ FOR k := 1 TO nDesiredCount DO
         END_IF
     END_IF
 END_FOR
-FOR k := 1 TO 16 DO
+FOR k := 1 TO 32 DO
     aDesiredTopic[k] := ''; aDesiredPayload[k] := '';
     aDesiredObserved[k] := FALSE; aDesiredReplayPending[k] := FALSE; aDesiredPresent[k] := FALSE; aDesiredPublishAttempted[k] := FALSE;
     aDesiredLastAttempt[k] := 0; aDesiredAttemptCount[k] := 0;
@@ -479,11 +479,11 @@ sPayload := '';
 UpdateCatalog(aLights := aLights);
 IF NOT bValid THEN RETURN; END_IF
 (* Fair round-robin selection; advancing the cursor at selection time makes even rejected API calls fair. *)
-FOR j := 0 TO 47 DO
+FOR j := 0 TO 63 DO
     nSlot := nCursor;
     nCursor := nCursor + 1;
-    IF nCursor > 48 THEN nCursor := 1; END_IF
-    IF nSlot <= 16 THEN
+    IF nCursor > 64 THEN nCursor := 1; END_IF
+    IF nSlot <= 32 THEN
         IF nSlot <= nDesiredCount AND (NOT aDesiredObserved[nSlot] OR aDesiredReplayPending[nSlot]) AND IsRetryDue(nLastAttempt := aDesiredLastAttempt[nSlot], nAttemptCount := aDesiredAttemptCount[nSlot]) THEN
             sTopic := aDesiredTopic[nSlot]; sPayload := aDesiredPayload[nSlot];
             aDesiredLastAttempt[nSlot] := nNowMs;
@@ -492,7 +492,7 @@ FOR j := 0 TO 47 DO
             nPendingIndex := nSlot; bPendingOrphan := FALSE; bPublishPending := TRUE; RETURN;
         END_IF
     ELSE
-        nSlot := nSlot - 16;
+        nSlot := nSlot - 32;
         IF aOrphanTopic[nSlot] <> '' AND aOrphanObserved[nSlot] AND IsRetryDue(nLastAttempt := aOrphanLastAttempt[nSlot], nAttemptCount := aOrphanAttemptCount[nSlot]) THEN
             sTopic := aOrphanTopic[nSlot]; sPayload := '';
             aOrphanLastAttempt[nSlot] := nNowMs;

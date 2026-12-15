@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <GVL Name="GVL_BathroomSimulation" Id="{4b18cc83-cfd8-4d95-8915-d2a777bcbe15}">
+    <Declaration><![CDATA[VAR_GLOBAL
+    bCabinetButton : BOOL;
+    bMainButton : BOOL;
+    bMainRelay : BOOL;
+    bMirrorRelay : BOOL;
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

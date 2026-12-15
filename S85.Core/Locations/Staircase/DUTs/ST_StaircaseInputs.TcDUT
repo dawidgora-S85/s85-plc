@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_StaircaseInputs" Id="{D9A01C2C-6405-42CE-A056-9AE89E255701}">
+    <Declaration><![CDATA[TYPE ST_StaircaseInputs :
+STRUCT
+    bButton : BOOL;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

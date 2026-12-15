@@ -43,10 +43,23 @@ END_FOR
 AssertTrue(Condition := fbHome.aLights[1].sLocationId = 'H.01-09' AND fbHome.aLights[1].sId = 'main', Message := 'Workshop identity is configured');
 AssertTrue(Condition := fbHome.aLights[2].sLocationId = 'H.01-01' AND fbHome.aLights[2].sId = 'main', Message := 'Entryway identity is configured');
 AssertTrue(Condition := fbHome.aLights[3].sLocationId = 'H.01-01' AND fbHome.aLights[3].sId = 'temporary', Message := 'Temporary identity is configured');
-AssertTrue(Condition := fbHome.nLightCount = 6 AND fbHome.bCatalogReady, Message := 'Catalog reports six ready lights');
+AssertTrue(Condition := fbHome.nLightCount = 19 AND fbHome.bCatalogReady, Message := 'Catalog reports nineteen ready lights');
 AssertTrue(Condition := fbHome.aLights[4].sLocationId = 'H.01-02' AND fbHome.aLights[4].sId = 'main', Message := 'Hall group identity is configured');
 AssertTrue(Condition := fbHome.aLights[5].sLocationId = 'H.01-02' AND fbHome.aLights[5].sId = 'outer_spots', Message := 'Hall outer spots identity is configured');
 AssertTrue(Condition := fbHome.aLights[6].sLocationId = 'H.01-02' AND fbHome.aLights[6].sId = 'middle_spot', Message := 'Hall middle spot identity is configured');
+AssertTrue(Condition := fbHome.aLights[7].sLocationId = 'H.01-03' AND fbHome.aLights[7].sId = 'main', Message := 'Bathroom main identity is configured');
+AssertTrue(Condition := fbHome.aLights[8].sLocationId = 'H.01-03' AND fbHome.aLights[8].sId = 'mirror', Message := 'Bathroom mirror identity is configured');
+AssertTrue(Condition := fbHome.aLights[9].sLocationId = 'H.01-05' AND fbHome.aLights[9].sId = 'main', Message := 'LivingRoom main identity is configured');
+AssertTrue(Condition := fbHome.aLights[10].sLocationId = 'H.01-05' AND fbHome.aLights[10].sId = 'dining', Message := 'Dining group identity is configured');
+AssertTrue(Condition := fbHome.aLights[11].sLocationId = 'H.01-05' AND fbHome.aLights[11].sId = 'dining_left', Message := 'Dining left identity is configured');
+AssertTrue(Condition := fbHome.aLights[12].sLocationId = 'H.01-05' AND fbHome.aLights[12].sId = 'dining_right', Message := 'Dining right identity is configured');
+AssertTrue(Condition := fbHome.aLights[13].sLocationId = 'H.01-06' AND fbHome.aLights[13].sId = 'main', Message := 'Kitchen main identity is configured');
+AssertTrue(Condition := fbHome.aLights[14].sLocationId = 'H.01-06' AND fbHome.aLights[14].sId = 'middle_spot', Message := 'Kitchen middle identity is configured');
+AssertTrue(Condition := fbHome.aLights[15].sLocationId = 'H.01-06' AND fbHome.aLights[15].sId = 'outer_spots', Message := 'Kitchen outer identity is configured');
+AssertTrue(Condition := fbHome.aLights[16].sLocationId = 'H.01-06' AND fbHome.aLights[16].sId = 'island', Message := 'Island group identity is configured');
+AssertTrue(Condition := fbHome.aLights[17].sLocationId = 'H.01-06' AND fbHome.aLights[17].sId = 'island_left', Message := 'Island left identity is configured');
+AssertTrue(Condition := fbHome.aLights[18].sLocationId = 'H.01-06' AND fbHome.aLights[18].sId = 'island_right', Message := 'Island right identity is configured');
+AssertTrue(Condition := fbHome.aLights[19].sLocationId = 'H.01-11' AND fbHome.aLights[19].sId = 'main', Message := 'Staircase main identity is configured');
 
 stInputs.Workshop.bButton := FALSE;
 stInputs.Entryway.bLowerButton := FALSE;
@@ -62,6 +75,19 @@ AssertTrue(Condition := fbHome.aLights[3].bOn = stOutputs.Entryway.bTemporaryLig
 AssertTrue(Condition := fbHome.aLights[4].bOn = (stOutputs.Hall.bOuterSpotsRelay OR stOutputs.Hall.bMiddleSpotRelay), Message := 'Hall group snapshot is derived from members');
 AssertTrue(Condition := fbHome.aLights[5].bOn = stOutputs.Hall.bOuterSpotsRelay, Message := 'Hall outer spots snapshot matches relay');
 AssertTrue(Condition := fbHome.aLights[6].bOn = stOutputs.Hall.bMiddleSpotRelay, Message := 'Hall middle spot snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[7].bOn = stOutputs.Bathroom.bMainRelay, Message := 'Bathroom main snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[8].bOn = stOutputs.Bathroom.bMirrorRelay, Message := 'Bathroom mirror snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[9].bOn = stOutputs.LivingRoom.bMainRelay, Message := 'LivingRoom main snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[10].bOn = (stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay), Message := 'Dining group snapshot is derived from member relays');
+AssertTrue(Condition := fbHome.aLights[11].bOn = stOutputs.LivingRoom.bDiningLeftRelay, Message := 'Dining left snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[12].bOn = stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining right snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[13].bOn = (stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay), Message := 'Kitchen main snapshot is derived from member relays');
+AssertTrue(Condition := fbHome.aLights[14].bOn = stOutputs.Kitchen.bMiddleSpotRelay, Message := 'Kitchen middle snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[15].bOn = stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Kitchen outer snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[16].bOn = (stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay), Message := 'Island group snapshot is derived from member relays');
+AssertTrue(Condition := fbHome.aLights[17].bOn = stOutputs.Kitchen.bIslandLeftRelay, Message := 'Island left snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[18].bOn = stOutputs.Kitchen.bIslandRightRelay, Message := 'Island right snapshot matches relay');
+AssertTrue(Condition := fbHome.aLights[19].bOn = stOutputs.Staircase.bMainRelay, Message := 'Staircase snapshot matches relay');
 AssertTrue(Condition := fbHome.aLights[1].bOn AND fbHome.aLights[2].bOn AND fbHome.aLights[3].bOn, Message := 'Workshop and Entryway presses turn their lights on');
 AssertTrue(Condition := fbHome.aLights[1].sLocationId = 'H.01-09' AND fbHome.aLights[1].sId = 'main', Message := 'Workshop identity survives toggle');
 AssertTrue(Condition := fbHome.aLights[2].sLocationId = 'H.01-01' AND fbHome.aLights[2].sId = 'main', Message := 'Entryway identity survives toggle');
@@ -83,6 +109,17 @@ AssertTrue(Condition := fbHome.aLights[1].bOn = stOutputs.Workshop.bLightRelay, 
 AssertTrue(Condition := fbHome.aLights[2].bOn = stOutputs.Entryway.bLightRelay, Message := 'Entryway OFF snapshot matches output in same scan');
 AssertTrue(Condition := fbHome.aLights[3].bOn = stOutputs.Entryway.bTemporaryLightRelay, Message := 'Temporary OFF snapshot matches output in same scan');
 AssertTrue(Condition := NOT fbHome.aLights[4].bOn AND NOT fbHome.aLights[5].bOn AND NOT fbHome.aLights[6].bOn, Message := 'Hall catalog remains off until Hall upper is pressed');
+stInputs.Hall.bUpperButton := TRUE;
+stInputs.LivingRoom.bMainButton := TRUE;
+stInputs.LivingRoom.bDiningButton := TRUE;
+stInputs.Kitchen.bHallKitchenButton := TRUE;
+stInputs.Kitchen.bHallIslandButton := TRUE;
+fbHome(stInputs := stInputs, stOutputs => stOutputs);
+AssertTrue(Condition := fbHome.aLights[9].bOn = stOutputs.LivingRoom.bMainRelay, Message := 'LivingRoom main snapshot tracks its toggled output');
+AssertTrue(Condition := fbHome.aLights[10].bOn AND fbHome.aLights[11].bOn AND fbHome.aLights[12].bOn, Message := 'Dining group and member snapshots track toggled outputs');
+AssertTrue(Condition := fbHome.aLights[13].bOn AND fbHome.aLights[14].bOn AND fbHome.aLights[15].bOn, Message := 'Kitchen group and member snapshots track toggled outputs');
+AssertTrue(Condition := fbHome.aLights[16].bOn AND fbHome.aLights[17].bOn AND fbHome.aLights[18].bOn, Message := 'Island group and member snapshots track toggled outputs');
+AssertTrue(Condition := fbHome.aLights[10].sId = 'dining' AND fbHome.aLights[13].sId = 'main' AND fbHome.aLights[16].sId = 'island', Message := 'Group identities remain stable after toggles');
 
 TEST_FINISHED();]]></ST>
       </Implementation>

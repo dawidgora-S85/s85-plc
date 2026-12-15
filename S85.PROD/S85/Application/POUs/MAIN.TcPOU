@@ -11,6 +11,8 @@ VAR
     fbHardwareInputs : FB_HardwareInputs;
     fbHardwareOutputs : FB_HardwareOutputs;
     stInputs : ST_HomeInputs;
+    // Physical commissioning must verify each flag before changing it: bSwapP01e, bSwapP02e, bSwapP09d, bSwapStairsMiddle and bSwapStairsBottom.
+    stButtonMapping : ST_ButtonMapping;
     stOutputs : ST_HomeOutputs;
     {attribute 'TcNoSymbol'}
     stMqttConfig : ST_MqttConfig;
@@ -25,7 +27,7 @@ VAR
     nMqttRejectedMessages : UDINT;
 END_VAR]]></Declaration>
     <Implementation>
-      <ST><![CDATA[fbHardwareInputs(stInputs => stInputs);
+      <ST><![CDATA[fbHardwareInputs(stMapping := stButtonMapping, stInputs => stInputs);
 
 fbMqttConfigLoader.Cycle(
     sConfigFilePath := '/etc/s85/config/mqtt.conf',

@@ -6,7 +6,10 @@ VAR
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[WorkshopEntrywayAndUpperButtonAreIndependent();
-HallButtonsAndSpotsAreIndependent();]]></ST>
+HallButtonsAndSpotsAreIndependent();
+BathroomIndependentButtons();
+NewLocationButtonsGroupsAndCommands();
+LivingRoomIndependentButtons();]]></ST>
     </Implementation>
     <Method Name="WorkshopEntrywayAndUpperButtonAreIndependent" Id="{FACD67E4-5B72-4A4A-8160-526921190802}">
       <Declaration><![CDATA[METHOD PRIVATE WorkshopEntrywayAndUpperButtonAreIndependent
@@ -188,6 +191,379 @@ fbHome(stInputs := stInputs, stOutputs => stOutputs);
 AssertFalse(Condition := stOutputs.Hall.bOuterSpotsRelay OR stOutputs.Hall.bMiddleSpotRelay, Message := 'Hall upper repress turns both spots off together');
 AssertTrue(Condition := stOutputs.Entryway.bLightRelay = bExpectedEntrywayRelay, Message := 'Hall upper repress leaves Entryway main unchanged');
 AssertFalse(Condition := stOutputs.Entryway.bTemporaryLightRelay OR stOutputs.Workshop.bLightRelay, Message := 'Hall upper repress leaves unrelated circuits off');
+
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="BathroomIndependentButtons" Id="{98ab3143-85a8-4bc0-98ea-bc83a4468127}">
+      <Declaration><![CDATA[METHOD PRIVATE BathroomIndependentButtons
+VAR
+    fbHome : FB_Home;
+    stInputs : ST_HomeInputs;
+    stOutputs : ST_HomeOutputs;
+    stCommand : ST_LightCommand;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('Bathroom buttons independently toggle mirror and main, with command priority');
+
+stInputs.Bathroom.bCabinetButton := TRUE;
+stInputs.Bathroom.bMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Bathroom.bMainRelay OR stOutputs.Bathroom.bMirrorRelay, Message := 'Both startup-held bathroom buttons are ignored');
+stInputs.Bathroom.bCabinetButton := FALSE;
+stInputs.Bathroom.bMainButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Bathroom.bMainRelay OR stOutputs.Bathroom.bMirrorRelay, Message := 'Startup release does not toggle either light');
+
+stInputs.Bathroom.bCabinetButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Bathroom.bMirrorRelay AND NOT stOutputs.Bathroom.bMainRelay, Message := 'Cabinet button toggles only mirror');
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Bathroom.bMirrorRelay AND NOT stOutputs.Bathroom.bMainRelay, Message := 'Held cabinet button does not repeat');
+stInputs.Bathroom.bCabinetButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Bathroom.bMirrorRelay, Message := 'Cabinet release does not toggle mirror');
+stInputs.Bathroom.bMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Bathroom.bMainRelay AND stOutputs.Bathroom.bMirrorRelay, Message := 'Main button toggles main independently of mirror');
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Bathroom.bMainRelay AND stOutputs.Bathroom.bMirrorRelay, Message := 'Held main button does not repeat');
+stInputs.Bathroom.bMainButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Bathroom.bMainRelay AND stOutputs.Bathroom.bMirrorRelay, Message := 'Main button release does not toggle');
+stInputs.Bathroom.bMainButton := TRUE;
+stCommand.bValid := TRUE;
+stCommand.sLocationId := 'H.01-03';
+stCommand.sLightId := 'main';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Bathroom.bMainRelay, Message := 'Same-scan main button edge has priority over a SET command');
+AssertTrue(Condition := stOutputs.Bathroom.bMirrorRelay, Message := 'Main button and command leave mirror independent');
+
+stInputs.Bathroom.bMainButton := FALSE;
+stCommand.bValid := TRUE;
+stCommand.sLocationId := 'H.01-03';
+stCommand.sLightId := 'mirror';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Bathroom.bMainRelay OR stOutputs.Bathroom.bMirrorRelay, Message := 'Mirror command switches mirror off and preserves main state');
+stCommand.sLightId := 'main';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Bathroom.bMainRelay, Message := 'Main command switches main on');
+AssertFalse(Condition := stOutputs.Bathroom.bMirrorRelay, Message := 'Main command preserves mirror state');
+
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="NewLocationButtonsGroupsAndCommands" Id="{47e1ac2c-85ae-4600-a787-34bc76791ae0}">
+      <Declaration><![CDATA[METHOD PRIVATE NewLocationButtonsGroupsAndCommands
+VAR
+    fbHome : FB_Home;
+    stInputs : ST_HomeInputs;
+    stOutputs : ST_HomeOutputs;
+    stCommand : ST_LightCommand;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('New Hall, LivingRoom, and Kitchen buttons handle edges, groups, and commands');
+
+stInputs.Hall.bStairsButton := TRUE;
+stInputs.LivingRoom.bMainButton := TRUE;
+stInputs.LivingRoom.bDiningButton := TRUE;
+stInputs.Kitchen.bHallKitchenButton := TRUE;
+stInputs.Kitchen.bUpperKitchenButton := TRUE;
+stInputs.Kitchen.bLowerKitchenButton := TRUE;
+stInputs.Kitchen.bAdditionalKitchenButton := TRUE;
+stInputs.Kitchen.bHallIslandButton := TRUE;
+stInputs.Kitchen.bUpperIslandButton := TRUE;
+stInputs.Kitchen.bLowerIslandButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Hall.bOuterSpotsRelay OR stOutputs.Hall.bMiddleSpotRelay, Message := 'Startup-held Hall stairs button is ignored');
+AssertFalse(Condition := stOutputs.LivingRoom.bMainRelay OR stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay, Message := 'Startup-held LivingRoom buttons are ignored');
+AssertFalse(Condition := stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay OR stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'All startup-held Kitchen buttons are ignored');
+
+stInputs.Hall.bStairsButton := FALSE;
+stInputs.LivingRoom.bMainButton := FALSE;
+stInputs.LivingRoom.bDiningButton := FALSE;
+stInputs.Kitchen.bHallKitchenButton := FALSE;
+stInputs.Kitchen.bUpperKitchenButton := FALSE;
+stInputs.Kitchen.bLowerKitchenButton := FALSE;
+stInputs.Kitchen.bAdditionalKitchenButton := FALSE;
+stInputs.Kitchen.bHallIslandButton := FALSE;
+stInputs.Kitchen.bUpperIslandButton := FALSE;
+stInputs.Kitchen.bLowerIslandButton := FALSE;
+stCommand.bValid := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+
+stInputs.LivingRoom.bMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bMainRelay, Message := 'LivingRoom main button toggles main on');
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bMainRelay, Message := 'Held LivingRoom main does not repeat');
+stInputs.LivingRoom.bDiningButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bMainRelay AND stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining button triggers while main button remains held');
+stInputs.LivingRoom.bDiningButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stInputs.LivingRoom.bMainButton := FALSE;
+stCommand.bValid := TRUE;
+stCommand.sLocationId := 'H.01-05';
+stCommand.sLightId := 'dining_left';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining-left member command preserves independent right member state');
+stCommand.sLightId := 'dining_right';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bDiningLeftRelay AND NOT stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining partial-state fixture turns only the right member off');
+stInputs.LivingRoom.bDiningButton := TRUE;
+stCommand.sLightId := 'dining';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining group action turns a partially-on group fully off and overrides same-scan SET');
+stInputs.LivingRoom.bDiningButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stCommand.sLightId := 'dining';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining group command sets both members on');
+stCommand.sLightId := 'dining_left';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := NOT stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining member command changes only its member');
+stCommand.sLightId := 'dining_right';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay, Message := 'Dining right command changes only the right member');
+
+stInputs.LivingRoom.bMainButton := TRUE;
+stCommand.sLocationId := 'H.01-05';
+stCommand.sLightId := 'main';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.LivingRoom.bMainRelay, Message := 'LivingRoom local button takes priority over same-scan member SET');
+stInputs.LivingRoom.bMainButton := FALSE;
+stCommand.bValid := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+
+stInputs.Kitchen.bHallKitchenButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Hall Kitchen button turns both kitchen members on');
+stInputs.Kitchen.bUpperKitchenButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Upper Kitchen edge is not masked while Hall Kitchen button stays held');
+stInputs.Kitchen.bLowerKitchenButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Lower Kitchen input independently triggers the group');
+stInputs.Kitchen.bAdditionalKitchenButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Additional Kitchen input independently triggers the group');
+stInputs.Kitchen.bHallKitchenButton := FALSE;
+stInputs.Kitchen.bUpperKitchenButton := FALSE;
+stInputs.Kitchen.bLowerKitchenButton := FALSE;
+stInputs.Kitchen.bAdditionalKitchenButton := FALSE;
+stCommand.sLocationId := 'H.01-06';
+stCommand.sLightId := 'middle_spot';
+stCommand.bTargetOn := TRUE;
+stCommand.bValid := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND NOT stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Kitchen member command addresses middle spot only');
+AssertTrue(Condition := fbHome.aLights[13].bOn, Message := 'Kitchen group snapshot is on when only the middle member is on');
+stInputs.Kitchen.bHallKitchenButton := TRUE;
+stCommand.sLightId := 'middle_spot';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Kitchen group action overrides same-scan member SET and turns partial group off');
+AssertFalse(Condition := fbHome.aLights[13].bOn, Message := 'Kitchen group snapshot is off after the group action');
+stInputs.Kitchen.bHallKitchenButton := FALSE;
+stCommand.sLightId := 'main';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Kitchen group command sets both members on');
+stCommand.sLightId := 'outer_spots';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND NOT stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Kitchen outer member command leaves middle member on');
+
+stCommand.bValid := FALSE;
+stInputs.Kitchen.bHallIslandButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bIslandLeftRelay AND stOutputs.Kitchen.bIslandRightRelay, Message := 'Hall Island button turns both island members on');
+stInputs.Kitchen.bUpperIslandButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'Upper Island edge is not masked while Hall Island button stays held');
+stInputs.Kitchen.bLowerIslandButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bIslandLeftRelay AND stOutputs.Kitchen.bIslandRightRelay, Message := 'Lower Island input independently triggers the group');
+stInputs.Kitchen.bHallIslandButton := FALSE;
+stInputs.Kitchen.bUpperIslandButton := FALSE;
+stInputs.Kitchen.bLowerIslandButton := FALSE;
+stCommand.sLightId := 'island';
+stCommand.bTargetOn := FALSE;
+stCommand.bValid := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'Island group SET creates an all-off partial-state fixture');
+stCommand.sLightId := 'island_left';
+stCommand.bTargetOn := TRUE;
+stCommand.bValid := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bIslandLeftRelay AND NOT stOutputs.Kitchen.bIslandRightRelay, Message := 'Island member command addresses left member only');
+AssertTrue(Condition := fbHome.aLights[16].bOn, Message := 'Island group snapshot is on when only its left member is on');
+stInputs.Kitchen.bHallIslandButton := TRUE;
+stCommand.sLightId := 'island_left';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'Island group action overrides same-scan member SET and turns partial group off');
+stInputs.Kitchen.bHallIslandButton := FALSE;
+stCommand.sLightId := 'island';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bIslandLeftRelay AND stOutputs.Kitchen.bIslandRightRelay, Message := 'Island group command sets both members on');
+stCommand.sLightId := 'island_right';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bIslandLeftRelay AND NOT stOutputs.Kitchen.bIslandRightRelay, Message := 'Island right member command leaves left member on');
+stCommand.sLightId := 'island_left';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'Island left command changes only the left member');
+
+stCommand.sLightId := 'main';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stCommand.sLightId := 'island';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stCommand.bValid := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stInputs.Kitchen.bHallKitchenButton := TRUE;
+stInputs.Kitchen.bUpperKitchenButton := TRUE;
+stInputs.Kitchen.bHallIslandButton := TRUE;
+stInputs.Kitchen.bUpperIslandButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Simultaneous Kitchen group button edges trigger one ON action');
+AssertTrue(Condition := stOutputs.Kitchen.bIslandLeftRelay AND stOutputs.Kitchen.bIslandRightRelay, Message := 'Simultaneous Island group button edges trigger one ON action');
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND stOutputs.Kitchen.bOuterSpotsRelay AND stOutputs.Kitchen.bIslandLeftRelay AND stOutputs.Kitchen.bIslandRightRelay, Message := 'Holding simultaneous group buttons does not repeat');
+stInputs.Kitchen.bHallKitchenButton := FALSE;
+stInputs.Kitchen.bUpperKitchenButton := FALSE;
+stInputs.Kitchen.bHallIslandButton := FALSE;
+stInputs.Kitchen.bUpperIslandButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Kitchen.bMiddleSpotRelay AND stOutputs.Kitchen.bOuterSpotsRelay AND stOutputs.Kitchen.bIslandLeftRelay AND stOutputs.Kitchen.bIslandRightRelay, Message := 'Releasing simultaneous group buttons leaves all members on');
+stInputs.Kitchen.bHallKitchenButton := TRUE;
+stInputs.Kitchen.bUpperKitchenButton := TRUE;
+stInputs.Kitchen.bHallIslandButton := TRUE;
+stInputs.Kitchen.bUpperIslandButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay, Message := 'Simultaneous Kitchen group button represses trigger one OFF action');
+AssertFalse(Condition := stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'Simultaneous Island group button represses trigger one OFF action');
+
+stCommand.bValid := FALSE;
+stInputs.Hall.bStairsButton := TRUE;
+stInputs.Hall.bUpperButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Hall.bOuterSpotsRelay AND stOutputs.Hall.bMiddleSpotRelay, Message := 'Simultaneous Hall upper and stairs edges produce one group action');
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Hall.bOuterSpotsRelay AND stOutputs.Hall.bMiddleSpotRelay, Message := 'Held Hall group buttons do not repeat');
+stInputs.Hall.bStairsButton := FALSE;
+stInputs.Hall.bUpperButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stInputs.Hall.bStairsButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Hall.bOuterSpotsRelay OR stOutputs.Hall.bMiddleSpotRelay, Message := 'Hall stairs release and repress turns both spots off');
+
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="LivingRoomIndependentButtons" Id="{d6bc96bd-57cc-45e5-b9a9-852b89c2d460}">
+      <Declaration><![CDATA[METHOD PRIVATE LivingRoomIndependentButtons
+VAR
+    fbHome : FB_Home;
+    stInputs : ST_HomeInputs;
+    stOutputs : ST_HomeOutputs;
+    stCommand : ST_LightCommand;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('LivingRoom button sources have independent edges and local priority');
+
+stInputs.LivingRoom.bDiningButton := TRUE;
+stInputs.LivingRoom.bMainButton := TRUE;
+stInputs.LivingRoom.bKitchenDiningButton := TRUE;
+stInputs.LivingRoom.bKitchenMainButton := TRUE;
+stInputs.LivingRoom.bTerraceDiningButton := TRUE;
+stInputs.LivingRoom.bTerraceMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.LivingRoom.bMainRelay OR stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay, Message := 'All six startup-held LivingRoom sources are ignored');
+
+stInputs.LivingRoom.bDiningButton := FALSE;
+stInputs.LivingRoom.bMainButton := FALSE;
+stInputs.LivingRoom.bKitchenDiningButton := FALSE;
+stInputs.LivingRoom.bKitchenMainButton := FALSE;
+stInputs.LivingRoom.bTerraceDiningButton := FALSE;
+stInputs.LivingRoom.bTerraceMainButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+
+stInputs.LivingRoom.bDiningButton := TRUE;
+stInputs.LivingRoom.bMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bMainRelay AND stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'Stairs-middle dining and main sources turn their circuits on');
+
+stInputs.LivingRoom.bKitchenDiningButton := TRUE;
+stInputs.LivingRoom.bKitchenMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.LivingRoom.bMainRelay OR stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay, Message := 'Kitchen dining and main edges act while stairs-middle sources stay held');
+
+stInputs.LivingRoom.bTerraceDiningButton := TRUE;
+stInputs.LivingRoom.bTerraceMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bMainRelay AND stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'Terrace dining and main edges act while the other four sources stay held');
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bMainRelay AND stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'Holding all six LivingRoom sources does not repeat');
+
+stInputs.LivingRoom.bDiningButton := FALSE;
+stInputs.LivingRoom.bMainButton := FALSE;
+stInputs.LivingRoom.bKitchenDiningButton := FALSE;
+stInputs.LivingRoom.bKitchenMainButton := FALSE;
+stInputs.LivingRoom.bTerraceDiningButton := FALSE;
+stInputs.LivingRoom.bTerraceMainButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stInputs.LivingRoom.bDiningButton := TRUE;
+stInputs.LivingRoom.bMainButton := TRUE;
+stInputs.LivingRoom.bKitchenDiningButton := TRUE;
+stInputs.LivingRoom.bKitchenMainButton := TRUE;
+stInputs.LivingRoom.bTerraceDiningButton := TRUE;
+stInputs.LivingRoom.bTerraceMainButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.LivingRoom.bMainRelay OR stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay, Message := 'Simultaneous repress from all six sources produces one OFF action per group');
+AssertFalse(Condition := stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay OR stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'LivingRoom buttons leave Kitchen and island circuits off');
+AssertFalse(Condition := stOutputs.Workshop.bLightRelay OR stOutputs.Entryway.bLightRelay OR stOutputs.Hall.bOuterSpotsRelay OR stOutputs.Hall.bMiddleSpotRelay OR stOutputs.Bathroom.bMainRelay OR stOutputs.Bathroom.bMirrorRelay, Message := 'LivingRoom buttons leave unrelated location circuits off');
+
+stInputs.LivingRoom.bDiningButton := FALSE;
+stInputs.LivingRoom.bMainButton := FALSE;
+stInputs.LivingRoom.bKitchenDiningButton := FALSE;
+stInputs.LivingRoom.bKitchenMainButton := FALSE;
+stInputs.LivingRoom.bTerraceDiningButton := FALSE;
+stInputs.LivingRoom.bTerraceMainButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stInputs.LivingRoom.bKitchenDiningButton := TRUE;
+stCommand.bValid := TRUE;
+stCommand.sLocationId := 'H.01-05';
+stCommand.sLightId := 'dining';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bDiningLeftRelay AND stOutputs.LivingRoom.bDiningRightRelay, Message := 'New local dining source overrides same-scan MQTT SET');
+
+stInputs.LivingRoom.bKitchenDiningButton := FALSE;
+stCommand.sLightId := 'dining_right';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.LivingRoom.bDiningLeftRelay AND NOT stOutputs.LivingRoom.bDiningRightRelay, Message := 'Member command establishes a partially-on dining group');
+stCommand.bValid := FALSE;
+stInputs.LivingRoom.bTerraceDiningButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.LivingRoom.bDiningLeftRelay OR stOutputs.LivingRoom.bDiningRightRelay, Message := 'New terrace dining source turns a partially-on group fully off');
+AssertFalse(Condition := stOutputs.Kitchen.bMiddleSpotRelay OR stOutputs.Kitchen.bOuterSpotsRelay OR stOutputs.Kitchen.bIslandLeftRelay OR stOutputs.Kitchen.bIslandRightRelay, Message := 'Dining group toggle leaves Kitchen and island circuits off');
 
 TEST_FINISHED();]]></ST>
       </Implementation>

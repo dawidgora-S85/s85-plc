@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1">
   <POU Name="FB_MqttDiscoveryTests" Id="{c6d17f2e-1c60-4f05-96be-c3edcb2a2f23}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_MqttDiscoveryTests EXTENDS TcUnit.FB_TestSuite
@@ -455,19 +455,19 @@ VAR_INST
 END_VAR
 VAR
     stInputs : S85Core.ST_HomeInputs;
-    a : ARRAY[1..6] OF ST_LightInfo;
+    a : ARRAY[1..19] OF ST_LightInfo;
     sIdentity : STRING(128);
     sExpected : STRING(255);
     {attribute 'TcEncoding' := 'UTF-8'}
     sDeviceName : STRING(255);
-    i : INT;
+    i : DINT;
 END_VAR]]></Declaration>
-      <Implementation><ST><![CDATA[TEST('All six home lights share discovery metadata and preserve namespaces');
-IF TcUnit.IS_TEST_FINISHED('All six home lights share discovery metadata and preserve namespaces') THEN RETURN; END_IF
+      <Implementation><ST><![CDATA[TEST('All home lights share discovery metadata and preserve namespaces');
+IF TcUnit.IS_TEST_FINISHED('All home lights share discovery metadata and preserve namespaces') THEN RETURN; END_IF
 fbHome(stInputs := stInputs);
 a := fbHome.aLights;
 fbLocal.bTestNamespace := TRUE; fbProd.bTestNamespace := FALSE;
-FOR i := 1 TO 6 DO
+FOR i := LOWER_BOUND(a, 1) TO UPPER_BOUND(a, 1) DO
     fbLocal.Plan(aLights := a); fbProd.Plan(aLights := a);
     AssertTrue(Condition := fbLocal.bValid AND fbLocal.bPublishPending AND fbProd.bValid AND fbProd.bPublishPending, Message := 'Home light is admitted in both complete catalogs');
     sIdentity := fbMap.BuildIdentity(bTestNamespace := TRUE, sLocationId := a[i].sLocationId, sLightId := a[i].sId);
@@ -488,7 +488,7 @@ FOR i := 1 TO 6 DO
     AssertTrue(Condition := PayloadFind(sValue := fbProd.sPayload, sNeedle := CONCAT(CONCAT('"name":"', sDeviceName), '"')) > 0, Message := 'PROD full UTF-8 friendly device name matches catalog');
     sDeviceName := CONCAT('TEST: ', sDeviceName);
     AssertTrue(Condition := PayloadFind(sValue := fbLocal.sPayload, sNeedle := CONCAT(CONCAT('"name":"', sDeviceName), '"')) > 0, Message := 'LOCAL full UTF-8 friendly device name matches catalog with test prefix');
-    AssertTrue(Condition := PayloadFind(sValue := fbLocal.sPayload, sNeedle := '"mf":"S85","mdl":"PLC Light"') > 0 AND PayloadFind(sValue := fbProd.sPayload, sNeedle := '"mf":"S85","mdl":"PLC Light"') > 0, Message := 'Manufacturer and model are shared across all six lights and namespaces');
+    AssertTrue(Condition := PayloadFind(sValue := fbLocal.sPayload, sNeedle := '"mf":"S85","mdl":"PLC Light"') > 0 AND PayloadFind(sValue := fbProd.sPayload, sNeedle := '"mf":"S85","mdl":"PLC Light"') > 0, Message := 'Manufacturer and model are shared across all home lights and namespaces');
     AssertTrue(Condition := PayloadFind(sValue := fbLocal.sPayload, sNeedle := '"name":null') > 0 AND PayloadFind(sValue := fbProd.sPayload, sNeedle := '"name":null') > 0, Message := 'Both discovery payloads keep component name null');
     AssertTrue(Condition := PayloadFind(sValue := fbLocal.sTopic, sNeedle := 'homeassistant/device/s85_test/') > 0 AND PayloadFind(sValue := fbLocal.sPayload, sNeedle := 'TEST: ') > 0, Message := 'LOCAL uses test topic and device prefix');
     AssertTrue(Condition := PayloadFind(sValue := fbProd.sTopic, sNeedle := 'homeassistant/device/s85/') > 0 AND PayloadFind(sValue := fbProd.sPayload, sNeedle := 'TEST:') = 0, Message := 'PROD uses production topic with no test prefix');
@@ -503,7 +503,7 @@ FOR i := 1 TO 6 DO
     fbProd.Observe(sObservedTopic := fbProd.sTopic, pObservedPayload := ADR(fbProd.sPayload), nObservedPayloadSize := PayloadByteLength(sValue := fbProd.sPayload));
 END_FOR
 fbLocal.Plan(aLights := a); fbProd.Plan(aLights := a);
-AssertTrue(Condition := fbLocal.bReady AND fbProd.bReady, Message := 'All six exact observations settle in both namespaces');
+AssertTrue(Condition := fbLocal.bReady AND fbProd.bReady, Message := 'All home light exact observations settle in both namespaces');
 TEST_FINISHED();]]></ST></Implementation>
     </Method>
     <Method Name="LegacyLocalDiscoveryRemainsUnsettled" Id="{aa90d9b9-32e4-4b39-98f7-4d84c9a6ad27}">
@@ -556,6 +556,8 @@ VAR
 END_VAR]]></Declaration>
       <Implementation><ST><![CDATA[TEST('Malformed and forbidden UTF-8 friendly names fail closed');
 IF TcUnit.IS_TEST_FINISHED('Malformed and forbidden UTF-8 friendly names fail closed') THEN RETURN; END_IF
+// Raw byte writes must leave a terminator, including after truncated UTF-8 prefixes.
+MEMSET(ADR(aBad), 0, SIZEOF(aBad));
 a[1].sLocationId := 'H.01-09'; a[1].sLocationName := 'Valid'; a[1].sId := 'main'; a[1].sName := 'Valid';
 aBad[1][0] := 16#80;
 aBad[2][0] := 16#C0; aBad[2][1] := 16#AF;
@@ -576,10 +578,14 @@ FOR i := 0 TO 62 DO aBad[17][i] := 65; END_FOR
 aBad[17][63] := 16#C2;
 aBad[18][0] := 16#C2; aBad[18][1] := 65;
 aBad[19][0] := 16#F0; aBad[19][1] := 16#90; aBad[19][2] := 16#80; aBad[19][3] := 65;
+AssertTrue(Condition := (aBad[4][1] = 0) AND (aBad[5][2] = 0) AND (aBad[6][3] = 0), Message := 'Truncated UTF-8 fixtures end immediately after their incomplete prefixes');
 FOR i := 1 TO 19 DO
     IF i = 15 THEN a[1].sName := ''; ELSE a[1].sName := aBad[i]; END_IF
     fb.Plan(aLights := a);
-    AssertFalse(Condition := fb.bValid OR fb.bPublishPending, Message := 'Malformed, empty, or forbidden name rejects complete catalog');
+    AssertFalse(
+        Condition := fb.bValid OR fb.bPublishPending,
+        Message := CONCAT(CONCAT('Invalid UTF-8 name fixture ', INT_TO_STRING(i)), ' must reject the complete catalog')
+    );
 END_FOR
 a[1].sName := UTF8#'¢€😀'; fb.Plan(aLights := a);
 AssertTrue(Condition := fb.bValid, Message := 'Valid two, three, and four byte UTF-8 sequences are accepted');
@@ -652,7 +658,7 @@ VAR_INST
     fb : S85Core.FB_MqttDiscovery;
 END_VAR
 VAR
-    a : ARRAY[1..17] OF ST_LightInfo;
+    a : ARRAY[1..33] OF ST_LightInfo;
 END_VAR]]></Declaration>
       <Implementation><ST><![CDATA[TEST('Discovery rejects oversized duplicate and unsafe catalogs');
 IF TcUnit.IS_TEST_FINISHED('Discovery rejects oversized duplicate and unsafe catalogs') THEN RETURN; END_IF
@@ -661,8 +667,8 @@ fb.bTestNamespace := TRUE; fb.nLightCount := 1; fb.Plan(aLights := a);
 AssertTrue(Condition := fb.bValid AND fb.bPublishPending, Message := 'Single-entry catalog begins valid and pending');
 fb.bCatalogReady := FALSE; fb.Plan(aLights := a);
 AssertTrue(Condition := NOT fb.bReady AND NOT fb.bPublishPending, Message := 'Unready catalog schedules no publication');
-fb.bCatalogReady := TRUE; fb.nLightCount := 17; fb.Plan(aLights := a);
-AssertFalse(Condition := fb.bValid OR fb.bPublishPending OR fb.bReady, Message := 'Seventeen lights fail closed');
+fb.bCatalogReady := TRUE; fb.nLightCount := 33; fb.Plan(aLights := a);
+AssertFalse(Condition := fb.bValid OR fb.bPublishPending OR fb.bReady, Message := 'Thirty-three lights fail closed');
 a[1].sId := 'bad/id'; fb.nLightCount := 1; fb.Plan(aLights := a);
 AssertFalse(Condition := fb.bValid OR fb.bPublishPending, Message := 'Unsafe slash in identity fails closed');
 a[1].sId := 'main'; a[2] := a[1]; fb.nLightCount := 2; fb.Plan(aLights := a);
@@ -696,30 +702,30 @@ VAR_INST
     fb : S85Core.FB_MqttDiscovery;
 END_VAR
 VAR
-    a : ARRAY[1..16] OF ST_LightInfo;
-    b : ARRAY[1..16] OF ST_LightInfo;
+    a : ARRAY[1..32] OF ST_LightInfo;
+    b : ARRAY[1..32] OF ST_LightInfo;
     sRemovedTopic : STRING(255);
     sReplacementTopic : STRING(255);
     sReplacementPayload : STRING(2047);
     i : INT;
 END_VAR]]></Declaration>
-      <Implementation><ST><![CDATA[TEST('Full sixteen-entry removal retains exact tombstone ownership through retries and echoes');
-IF TcUnit.IS_TEST_FINISHED('Full sixteen-entry removal retains exact tombstone ownership through retries and echoes') THEN RETURN; END_IF
+      <Implementation><ST><![CDATA[TEST('Full thirty-two-entry removal retains exact tombstone ownership through retries and echoes');
+IF TcUnit.IS_TEST_FINISHED('Full thirty-two-entry removal retains exact tombstone ownership through retries and echoes') THEN RETURN; END_IF
 fb.bTestNamespace := TRUE;
-FOR i := 1 TO 16 DO
+FOR i := 1 TO 32 DO
     a[i].sLocationId := 'H.01-09'; a[i].sLocationName := 'Workshop';
     a[i].sId := CONCAT('light', INT_TO_STRING(i)); a[i].sName := CONCAT('Lamp ', INT_TO_STRING(i));
 END_FOR
-FOR i := 1 TO 16 DO
+FOR i := 1 TO 32 DO
     fb.Plan(aLights := a);
     AssertTrue(Condition := fb.bPublishPending, Message := 'Every desired slot can be published');
-    IF i = 16 THEN sRemovedTopic := fb.sTopic; END_IF
+    IF i = 32 THEN sRemovedTopic := fb.sTopic; END_IF
     fb.Observe(sObservedTopic := fb.sTopic, pObservedPayload := ADR(fb.sPayload), nObservedPayloadSize := PayloadByteLength(sValue := fb.sPayload));
 END_FOR
 fb.Plan(aLights := a);
-AssertTrue(Condition := fb.bReady, Message := 'Exact observations settle all sixteen desired identities');
-FOR i := 1 TO 15 DO b[i] := a[i]; END_FOR
-b[16].sLocationId := 'H.01-09'; b[16].sLocationName := 'Workshop'; b[16].sId := 'replacement'; b[16].sName := 'Replacement';
+AssertTrue(Condition := fb.bReady, Message := 'Exact observations settle all thirty-two desired identities');
+FOR i := 1 TO 31 DO b[i] := a[i]; END_FOR
+b[32].sLocationId := 'H.01-09'; b[32].sLocationName := 'Workshop'; b[32].sId := 'replacement'; b[32].sName := 'Replacement';
 fb.Plan(aLights := b);
 AssertTrue(Condition := fb.bPublishPending AND fb.sTopic = sRemovedTopic AND LEN(fb.sPayload) = 0, Message := 'Full-capacity change selects exact removed identity first');
 fb.ConfirmPublish(bAccepted := FALSE);

@@ -36,10 +36,14 @@
     <Compile Include="Infrastructure\IO\Beckhoff\GVLs\GVL_HallIO.TcGVL">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Infrastructure\IO\Beckhoff\GVLs\GVL_BathroomIO.TcGVL"><SubType>Code</SubType></Compile>
     <Compile Include="PlcTask.TcTTO">
       <SubType>Code</SubType>
     </Compile>
-  </ItemGroup>
+      <Compile Include="Infrastructure\IO\Beckhoff\GVLs\GVL_LivingRoomIO.TcGVL"><SubType>Code</SubType></Compile>
+    <Compile Include="Infrastructure\IO\Beckhoff\GVLs\GVL_KitchenIO.TcGVL"><SubType>Code</SubType></Compile>
+    <Compile Include="Infrastructure\IO\Beckhoff\GVLs\GVL_StaircaseIO.TcGVL"><SubType>Code</SubType></Compile>
+</ItemGroup>
   <ItemGroup>
     <Folder Include="Application" />
     <Folder Include="Application\POUs" />

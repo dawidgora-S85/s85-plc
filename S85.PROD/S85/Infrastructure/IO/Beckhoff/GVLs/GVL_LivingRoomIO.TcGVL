@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1"><GVL Name="GVL_LivingRoomIO" Id="{672c2a7d-d8dd-47b3-8840-3261da4fb3a7}"><Declaration><![CDATA[VAR_GLOBAL
+    // Legacy channel name only, not a button function; raw DI1-9 link, physical wiring remains unverified.
+    bMainButton AT %I* : BOOL;
+    // Legacy channel name only, not a button function; raw DI1-10 link, physical wiring remains unverified.
+    bDiningButton AT %I* : BOOL;
+    // Raw DI2-1 channel. Physical purpose is unverified.
+    bTerraceChannel1 AT %I* : BOOL;
+    // Raw DI2-2 channel. Physical purpose is unverified.
+    bTerraceChannel2 AT %I* : BOOL;
+    // Planned DO1-6 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bMainRelay AT %Q* : BOOL;
+    // Planned DO1-7 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bDiningLeftRelay AT %Q* : BOOL;
+    // Planned DO1-8 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bDiningRightRelay AT %Q* : BOOL;
+END_VAR]]></Declaration></GVL></TcPlcObject>

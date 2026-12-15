@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_StaircaseOutputs" Id="{D9A01C2C-6405-42CE-A056-9AE89E255702}">
+    <Declaration><![CDATA[TYPE ST_StaircaseOutputs :
+STRUCT
+    bMainRelay : BOOL;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

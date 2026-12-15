@@ -11,7 +11,7 @@
 - `S85.PROD/S85.PROD.tsproj` owns production system composition, task scheduling, EtherCAT configuration and I/O mappings.
 - `S85.LOCAL/S85.LOCAL.tsproj` owns the local system and its simulation.
 - `S85.Core/S85.Core.tspproj` wraps the shared PLC library in `S85.Core/S85_Core.plcproj`.
-- Core owns shared, environment-independent home logic and contracts. `Application` contains the home application and its DUTs and POUs. `Locations/Workshop`, `Locations/Entryway` and `Locations/Hall` contain their location adapters. `Domains/Lighting` owns neutral shared light behavior.
+- Core owns shared, environment-independent home logic and contracts. `Application` contains the home application and its DUTs and POUs. `Locations/Workshop`, `Locations/Entryway`, `Locations/Hall`, `Locations/Bathroom`, `Locations/LivingRoom` and `Locations/Kitchen` contain location adapters. `Domains/Lighting` owns neutral shared light behavior.
 - `FB_ButtonLight` in `Domains/Lighting/POUs` provides shared button-toggle and light-command behavior; location adapters compose it for their circuits.
 - Both applications reference Core through Library Manager. PROD adapters connect hardware; LOCAL adapters connect simulation.
 - LOCAL uses x64 and keeps simulation under `Infrastructure/IO/Simulation/{POUs,GVLs}` and tests under `Tests`.

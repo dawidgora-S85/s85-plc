@@ -1,9 +1,16 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1">
   <POU Name="FB_HardwareInputs" Id="{c0797200-451f-46aa-8a44-cd6f33cc8863}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_HardwareInputs
+ VAR_INPUT
+    stMapping : ST_ButtonMapping;
+END_VAR
 VAR_OUTPUT
     stInputs : ST_HomeInputs;
+END_VAR
+VAR
+    fbButtonMapping : FB_ButtonMapping;
+    stChannels : ST_ButtonChannels;
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[
@@ -12,6 +19,24 @@ stInputs.Entryway.bLowerButton := GVL_EntrywayIO.bLowerButton;
 stInputs.Entryway.bUpperButton := GVL_EntrywayIO.bUpperButton;
 stInputs.Hall.bUpperButton := GVL_HallIO.bUpperButton;
 stInputs.Hall.bLowerButton := GVL_HallIO.bLowerButton;
+stInputs.Bathroom.bCabinetButton := GVL_BathroomIO.bCabinetButton;
+stInputs.Bathroom.bMainButton := GVL_BathroomIO.bMainButton;
+stInputs.Hall.bStairsButton := GVL_HallIO.bStairsButton;
+stInputs.Staircase.bButton := GVL_StaircaseIO.bLowerButton;
+stChannels.bDI1_6 := GVL_KitchenIO.bHallKitchenButton;
+stChannels.bDI1_7 := GVL_KitchenIO.bHallIslandButton;
+stChannels.bDI1_9 := GVL_LivingRoomIO.bMainButton;
+stChannels.bDI1_10 := GVL_LivingRoomIO.bDiningButton;
+stChannels.bDI2_1 := GVL_LivingRoomIO.bTerraceChannel1;
+stChannels.bDI2_2 := GVL_LivingRoomIO.bTerraceChannel2;
+stChannels.bDI2_4 := GVL_KitchenIO.bUpperKitchenButton;
+stChannels.bDI2_5 := GVL_KitchenIO.bUpperIslandButton;
+stChannels.bDI2_6 := GVL_KitchenIO.bLowerKitchenButton;
+stChannels.bDI2_7 := GVL_KitchenIO.bLowerIslandButton;
+fbButtonMapping(stChannels := stChannels, stMapping := stMapping);
+stInputs.LivingRoom := fbButtonMapping.stInputs.LivingRoom;
+stInputs.Kitchen := fbButtonMapping.stInputs.Kitchen;
+stInputs.Kitchen.bAdditionalKitchenButton := GVL_KitchenIO.bAdditionalKitchenButton;
 ]]></ST>
     </Implementation>
   </POU>

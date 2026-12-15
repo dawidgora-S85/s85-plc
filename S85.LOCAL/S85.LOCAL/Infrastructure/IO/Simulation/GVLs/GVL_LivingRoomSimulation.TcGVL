@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1"><GVL Name="GVL_LivingRoomSimulation" Id="{9cb88b43-3912-4d97-8bf8-ced78c29e69a}"><Declaration><![CDATA[VAR_GLOBAL
+    bMainButton : BOOL;
+    bDiningButton : BOOL;
+    bTerraceChannel1 : BOOL;
+    bTerraceChannel2 : BOOL;
+    bMainRelay : BOOL;
+    bDiningLeftRelay : BOOL;
+    bDiningRightRelay : BOOL;
+END_VAR]]></Declaration></GVL></TcPlcObject>

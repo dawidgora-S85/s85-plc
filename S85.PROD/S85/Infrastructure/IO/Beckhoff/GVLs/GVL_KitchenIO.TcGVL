@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1"><GVL Name="GVL_KitchenIO" Id="{4edac668-a5bb-4eca-9814-ffde695a4a10}"><Declaration><![CDATA[VAR_GLOBAL
+    // Planned DI1-6 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bHallKitchenButton AT %I* : BOOL;
+    // Planned DI2-4 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bUpperKitchenButton AT %I* : BOOL;
+    // Planned DI2-6 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bLowerKitchenButton AT %I* : BOOL;
+    // Planned DI2-8 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bAdditionalKitchenButton AT %I* : BOOL;
+    // Planned DI1-7 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bHallIslandButton AT %I* : BOOL;
+    // Planned DI2-5 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bUpperIslandButton AT %I* : BOOL;
+    // Planned DI2-7 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bLowerIslandButton AT %I* : BOOL;
+    // Planned DO1-11 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bMiddleSpotRelay AT %Q* : BOOL;
+    // Planned DO1-12 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bOuterSpotsRelay AT %Q* : BOOL;
+    // Planned DO1-9 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bIslandLeftRelay AT %Q* : BOOL;
+    // Planned DO1-10 assignment; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bIslandRightRelay AT %Q* : BOOL;
+END_VAR]]></Declaration></GVL></TcPlcObject>

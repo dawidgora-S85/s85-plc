@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_Location_Staircase" Id="{D9A01C2C-6405-42CE-A056-9AE89E255703}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Location_Staircase
+VAR_INPUT
+    stInputs : ST_StaircaseInputs;
+    stCommand : ST_LightCommand;
+END_VAR
+VAR_OUTPUT
+    stOutputs : ST_StaircaseOutputs;
+    stLight : ST_LightInfo;
+END_VAR
+VAR CONSTANT
+    cLocationId : STRING(16) := 'H.01-11';
+    {attribute 'TcEncoding' := 'UTF-8'}
+    cLocationName : STRING(64) := UTF8#'Klatka schodowa';
+    cMainLightId : STRING(16) := 'main';
+    {attribute 'TcEncoding' := 'UTF-8'}
+    cMainLightName : STRING(64) := UTF8#'Oświetlenie główne';
+END_VAR
+VAR
+    fbMainLight : FB_ButtonLight;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[fbMainLight(
+    bButton := stInputs.bButton,
+    bAdditionalButton := FALSE,
+    bSetValid := stCommand.bValid AND (stCommand.sLocationId = cLocationId) AND (stCommand.sLightId = cMainLightId),
+    bTargetOn := stCommand.bTargetOn,
+    bLightRelay => stOutputs.bMainRelay
+);
+stLight.sLocationId := cLocationId;
+stLight.sLocationName := cLocationName;
+stLight.sId := cMainLightId;
+stLight.sName := cMainLightName;
+stLight.bOn := stOutputs.bMainRelay;]]></ST></Implementation>
+  </POU>
+</TcPlcObject>

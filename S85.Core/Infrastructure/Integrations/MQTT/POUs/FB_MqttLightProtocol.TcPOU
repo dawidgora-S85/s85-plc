@@ -20,9 +20,9 @@ END_VAR
 VAR
     aQueue : ARRAY[1..16] OF ST_LightCommand;
     nHead : UINT := 1;
-    aSentTopic : ARRAY[1..16] OF STRING(255);
-    aSentOn : ARRAY[1..16] OF BOOL;
-    aSentValid : ARRAY[1..16] OF BOOL;
+    aSentTopic : ARRAY[1..32] OF STRING(255);
+    aSentOn : ARRAY[1..32] OF BOOL;
+    aSentValid : ARRAY[1..32] OF BOOL;
     nPendingIndex : DINT;
     sPendingTopic : STRING(255);
     bPendingOn : BOOL;
@@ -32,7 +32,7 @@ END_VAR]]></Declaration>
     <Method Name="Reset" Id="{c6b8309b-460b-4f70-b769-36e11ca7be5c}">
       <Declaration><![CDATA[METHOD PUBLIC Reset
 VAR
-    i : UINT;
+    i : DINT;
 END_VAR]]></Declaration>
       <Implementation><ST><![CDATA[nHead := 1;
 nCount := 0;
@@ -40,15 +40,17 @@ bPublishPending := FALSE;
 nPendingIndex := 0;
 FOR i := 1 TO 16 DO
     aQueue[i].bValid := FALSE;
+END_FOR
+FOR i := LOWER_BOUND(aSentValid, 1) TO UPPER_BOUND(aSentValid, 1) DO
     aSentValid[i] := FALSE;
 END_FOR]]></ST></Implementation>
     </Method>
     <Method Name="RequestSnapshot" Id="{e128e520-4cb2-4c8f-91ee-f53ab81f013d}">
       <Declaration><![CDATA[METHOD PUBLIC RequestSnapshot
 VAR
-    i : UINT;
+    i : DINT;
 END_VAR]]></Declaration>
-      <Implementation><ST><![CDATA[FOR i := 1 TO 16 DO
+      <Implementation><ST><![CDATA[FOR i := LOWER_BOUND(aSentValid, 1) TO UPPER_BOUND(aSentValid, 1) DO
     aSentValid[i] := FALSE;
 END_FOR
 bPublishPending := FALSE;
@@ -106,7 +108,7 @@ nActiveCount := nLightCount;
 IF nActiveCount = -1 THEN
     nActiveCount := UPPER_BOUND(aLights, 1) - LOWER_BOUND(aLights, 1) + 1;
 END_IF
-IF (nActiveCount < 0) OR (nActiveCount > 16) OR (nActiveCount > UPPER_BOUND(aLights, 1) - LOWER_BOUND(aLights, 1) + 1) THEN
+IF (nActiveCount < 0) OR (nActiveCount > 32) OR (nActiveCount > UPPER_BOUND(aLights, 1) - LOWER_BOUND(aLights, 1) + 1) THEN
     nRejectedInput := nRejectedInput + 1;
     RETURN;
 END_IF
@@ -182,7 +184,7 @@ nActiveCount := nLightCount;
 IF nActiveCount = -1 THEN
     nActiveCount := UPPER_BOUND(aLights, 1) - LOWER_BOUND(aLights, 1) + 1;
 END_IF
-IF (nActiveCount < 0) OR (nActiveCount > 16) OR (nActiveCount > UPPER_BOUND(aLights, 1) - LOWER_BOUND(aLights, 1) + 1) OR (nActiveCount = 0) THEN
+IF (nActiveCount < 0) OR (nActiveCount > 32) OR (nActiveCount > UPPER_BOUND(aLights, 1) - LOWER_BOUND(aLights, 1) + 1) OR (nActiveCount = 0) THEN
     RETURN;
 END_IF
 FOR i := LOWER_BOUND(aLights, 1) TO LOWER_BOUND(aLights, 1) + nActiveCount - 1 DO

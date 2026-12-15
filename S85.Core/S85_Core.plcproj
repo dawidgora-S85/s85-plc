@@ -31,6 +31,15 @@
     <Compile Include="Application\DUTs\ST_HomeInputs.TcDUT">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Application\DUTs\ST_ButtonChannels.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Application\DUTs\ST_ButtonMapping.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Application\POUs\FB_ButtonMapping.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Application\DUTs\ST_HomeOutputs.TcDUT">
       <SubType>Code</SubType>
     </Compile>
@@ -94,6 +103,36 @@
     <Compile Include="Locations\Hall\POUs\FB_Location_Hall.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Locations\Bathroom\DUTs\ST_BathroomInputs.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\Bathroom\DUTs\ST_BathroomOutputs.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\Bathroom\POUs\FB_Location_Bathroom.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\LivingRoom\POUs\FB_Location_LivingRoom.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\Kitchen\POUs\FB_Location_Kitchen.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\LivingRoom\DUTs\ST_LivingRoomInputs.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\LivingRoom\DUTs\ST_LivingRoomOutputs.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\Kitchen\DUTs\ST_KitchenInputs.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\Kitchen\DUTs\ST_KitchenOutputs.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Locations\Staircase\DUTs\ST_StaircaseInputs.TcDUT"><SubType>Code</SubType></Compile>
+    <Compile Include="Locations\Staircase\DUTs\ST_StaircaseOutputs.TcDUT"><SubType>Code</SubType></Compile>
+    <Compile Include="Locations\Staircase\POUs\FB_Location_Staircase.TcPOU"><SubType>Code</SubType></Compile>
     <Compile Include="Domains\Lighting\POUs\FB_Light.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -112,6 +151,8 @@
     <Folder Include="Infrastructure\Integrations\MQTT\DUTs" />
     <Folder Include="Locations" />
     <Folder Include="Locations\Hall\POUs" />
+    <Folder Include="Locations\Kitchen" />
+    <Folder Include="Locations\LivingRoom" />
     <Folder Include="Locations\Workshop" />
     <Folder Include="Locations\Workshop\POUs" />
     <Folder Include="Locations\Workshop\DUTs" />
@@ -120,6 +161,16 @@
     <Folder Include="Locations\Entryway\DUTs" />
     <Folder Include="Locations\Hall" />
     <Folder Include="Locations\Hall\DUTs" />
+    <Folder Include="Locations\Bathroom" />
+    <Folder Include="Locations\Bathroom\POUs" />
+    <Folder Include="Locations\Bathroom\DUTs" />
+    <Folder Include="Locations\LivingRoom\POUs" />
+    <Folder Include="Locations\LivingRoom\DUTs" />
+    <Folder Include="Locations\Kitchen\POUs" />
+    <Folder Include="Locations\Kitchen\DUTs" />
+    <Folder Include="Locations\Staircase" />
+    <Folder Include="Locations\Staircase\POUs" />
+    <Folder Include="Locations\Staircase\DUTs" />
     <Folder Include="Domains" />
     <Folder Include="Domains\Lighting" />
     <Folder Include="Domains\Lighting\POUs" />

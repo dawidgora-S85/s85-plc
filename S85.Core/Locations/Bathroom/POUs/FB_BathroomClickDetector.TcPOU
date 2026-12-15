@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_BathroomClickDetector" Id="{ce09bad6-beb3-4aaa-96c4-061b14c30a13}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_BathroomClickDetector
+VAR_INPUT
+    bButton : BOOL;
+    tDoubleClickWindow : TIME := T#350MS;
+END_VAR
+
+VAR_OUTPUT
+    bSingleClick : BOOL;
+    bDoubleClick : BOOL;
+END_VAR
+
+VAR
+    fbDoubleClickWindow : TON;
+    bInitialized : BOOL;
+    bArmed : BOOL;
+    bPendingSingle : BOOL;
+    bPressedEdge : BOOL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[bSingleClick := FALSE;
+bDoubleClick := FALSE;
+
+IF NOT bInitialized THEN
+    bInitialized := TRUE;
+    bArmed := NOT bButton;
+ELSE
+    bPressedEdge := bButton AND bArmed;
+    IF NOT bButton THEN
+        bArmed := TRUE;
+    ELSE
+        bArmed := FALSE;
+    END_IF
+
+    fbDoubleClickWindow(IN := bPendingSingle AND (NOT bButton OR bPressedEdge), PT := tDoubleClickWindow);
+
+    IF fbDoubleClickWindow.Q THEN
+        bSingleClick := TRUE;
+        bPendingSingle := FALSE;
+    END_IF
+
+    IF bPressedEdge THEN
+        IF bPendingSingle AND NOT fbDoubleClickWindow.Q THEN
+            bDoubleClick := TRUE;
+            bPendingSingle := FALSE;
+        ELSE
+            bPendingSingle := TRUE;
+        END_IF
+    END_IF
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

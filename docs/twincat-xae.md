@@ -18,7 +18,7 @@ For LOCAL runtime setup and test results, read [LOCAL runtime and tests](worksho
 ## PLC application layout
 
 - The physical project roots are `S85.Core/`, `S85.LOCAL/S85.LOCAL/` and `S85.PROD/S85/`.
-- Core's `Application` folder contains the home application DUTs and POUs. `Locations/Workshop`, `Locations/Entryway` and `Locations/Hall` each contain their DUTs and POUs.
+- Core's `Application` folder contains the home application DUTs and POUs. `Locations/Workshop`, `Locations/Entryway`, `Locations/Hall` and `Locations/Bathroom` each contain their DUTs and POUs.
 - `Domains/Lighting` contains neutral shared light behavior (`FB_ButtonLight`). Workshop, Entryway and Hall composition remains in their location adapters.
 - LOCAL uses x64, with simulation under `Infrastructure/IO/Simulation/{POUs,GVLs}` and tests under `Tests`.
 - PROD uses ARMv8 and physical Beckhoff I/O under `Infrastructure/IO/Beckhoff/{POUs,GVLs}`.

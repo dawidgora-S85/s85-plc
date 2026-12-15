@@ -4,7 +4,7 @@ Konfiguracja urządzeń jest w `S85.Core`. `FB_Home.aLights` to statyczna tablic
 
 ## Identyfikatory i katalog
 
-Lokalizacja ma format `Area.Code.Floor.Code-Location.Number`, z kodem piętra i numerem lokalizacji zapisanymi na dwóch cyfrach. Potwierdzone wartości to Workshop `H.01-09`, Entryway `H.01-01` oraz Hall `H.01-02`. Hall odpowiada House H, Floor 1 i LocationNumber 2. Zobacz [dokumentację domu](https://app.notion.com/p/c23e05ddd8c84e09a17cc938f241f1bd), [rekord Entryway](https://app.notion.com/p/b1520dc6bc7b429da33e74b833b5d88d) oraz [rekord Hall](https://app.notion.com/p/4710f5a1fcd64f0abc083e8c376b1760). Lokalne id Workshop to `main`, Entryway to `main` i `temporary`, a Hall to `main`, `outer_spots` i `middle_spot`.
+Lokalizacja ma format `Area.Code.Floor.Code-Location.Number`, z kodem piętra i numerem lokalizacji zapisanymi na dwóch cyfrach. Potwierdzone wartości to Workshop `H.01-09`, Entryway `H.01-01`, Hall `H.01-02`, Bathroom `H.01-03`, LivingRoom `H.01-05` i Kitchen `H.01-06`. Kitchen odpowiada House H, Floor 1 i LocationNumber 6 ([rekord Kitchen](https://www.notion.so/617a3c8087d34bd488811e706250ac4e)). LivingRoom odpowiada House H, Floor 1 i LocationNumber 5 ([rekord LivingRoom](https://www.notion.so/d07ffc732dae4b4dba789dd540796e51)). Lokalne id Workshop to `main`, Entryway to `main` i `temporary`, Hall to `main`, `outer_spots` i `middle_spot`, Bathroom to `main` i `mirror`, LivingRoom to `main`, `dining`, `dining_left` i `dining_right`, a Kitchen to `main`, `middle_spot`, `outer_spots`, `island`, `island_left` i `island_right`.
 
 Identyfikatory mają typ `STRING(16)`. Zachowaj limit 16 bajtów. Dla lokalnego id używaj małych liter, cyfr i podkreśleń (`main`, `temporary`, `wall_west`), bez lokalizacji ani pozycji w katalogu. Nazwy `sLocationName` i `sName` mają typ `STRING(64)` i używają UTF-8, z limitem 64 bajtów każda. Zmiana nazwy nie zmienia tożsamości ani topic discovery; zobacz [integrację MQTT](mqtt-light.md). Błędny id nie wybiera światła ani nim nie steruje. Testy konfiguracji mają sprawdzać niepuste i unikalne pary, ale błąd katalogu nie blokuje lokalnego sterowania.
 
@@ -37,7 +37,7 @@ Liczba wymaganych plików zależy od istniejących struktur i adapterów. Sprawd
 
 Logika jest w Core, symulacja i sprzęt są osobnymi adapterami. W LOCAL sprawdź konkretne pliki `S85.LOCAL/S85.LOCAL/Infrastructure/IO/Simulation/POUs/FB_SimulationInputs.TcPOU`, `FB_SimulationOutputs.TcPOU`, `S85.LOCAL/S85.LOCAL/Infrastructure/IO/Simulation/GVLs/GVL_EntrywaySimulation.TcGVL` oraz analogiczne `GVL_WorkshopSimulation.TcGVL` i `GVL_HallSimulation.TcGVL`. Dodaj sygnały do GVL i adapterów symulacji, a TcUnit testy w `S85.LOCAL/S85.LOCAL/Tests`. Zachowaj istniejące testy.
 
-PROD używa `S85.PROD/S85/Infrastructure/IO/Beckhoff/POUs/FB_HardwareInputs.TcPOU`, `FB_HardwareOutputs.TcPOU`, `S85.PROD/S85/Infrastructure/IO/Beckhoff/GVLs/GVL_EntrywayIO.TcGVL`, `GVL_WorkshopIO.TcGVL` i `GVL_HallIO.TcGVL`. Aktualizuj adaptery tylko dla zaakceptowanych sygnałów. Fizyczne mapowanie EtherCAT w `S85.PROD/S85.PROD.tsproj` wymaga osobnej zgody; nie jest częścią zmiany logiki Core. Nie zmieniaj sprzętu, mapowań, tasków ani targetów bez autoryzacji.
+PROD używa `S85.PROD/S85/Infrastructure/IO/Beckhoff/POUs/FB_HardwareInputs.TcPOU`, `FB_HardwareOutputs.TcPOU`, GVL-i lokalizacji i mapowań w `S85.PROD/S85.PROD.tsproj`. Aktualizuj adaptery tylko dla zaakceptowanych sygnałów. Fizyczne mapowanie EtherCAT wymaga osobnej zgody; nie zmieniaj sprzętu, mapowań, tasków ani targetów bez autoryzacji.
 
 ## Weryfikacja
 

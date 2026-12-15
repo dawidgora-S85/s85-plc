@@ -1,6 +1,6 @@
 # Workshop setup and checks
 
-The production application uses hardware inputs and outputs for the Workshop, Entryway and Hall.
+The production application uses hardware inputs and outputs for the Workshop, Entryway, Hall, Bathroom, LivingRoom and Kitchen.
 The LOCAL application provides simulation and TcUnit tests.
 
 ## Project split
@@ -62,18 +62,23 @@ If Login prompts for a download, stop unless that download is separately authori
 
 ### Simulation and TcUnit results
 
-LOCAL `MAIN` reads these simulation inputs and writes these simulation outputs:
+LOCAL `MAIN` reads simulation inputs and writes simulation outputs. The list below includes the existing Workshop, Entryway, Hall and Bathroom signals:
 
 - `GVL_WorkshopSimulation.bButton`
 - `GVL_EntrywaySimulation.bLowerButton`
 - `GVL_EntrywaySimulation.bUpperButton`
 - `GVL_HallSimulation.bUpperButton`
 - `GVL_HallSimulation.bLowerButton`
+- `GVL_BathroomSimulation.bCabinetButton`
 - `GVL_WorkshopSimulation.bLightRelay`
 - `GVL_EntrywaySimulation.bLightRelay`
 - `GVL_EntrywaySimulation.bTemporaryLightRelay`
 - `GVL_HallSimulation.bOuterSpotsRelay`
 - `GVL_HallSimulation.bMiddleSpotRelay`
+- `GVL_BathroomSimulation.bMainRelay`
+- `GVL_BathroomSimulation.bMirrorRelay`
+
+Kitchen and LivingRoom simulation signals are also defined in [`GVL_KitchenSimulation`](../S85.LOCAL/S85.LOCAL/Infrastructure/IO/Simulation/GVLs/GVL_KitchenSimulation.TcGVL), [`GVL_LivingRoomSimulation`](../S85.LOCAL/S85.LOCAL/Infrastructure/IO/Simulation/GVLs/GVL_LivingRoomSimulation.TcGVL), and [`GVL_BathroomSimulation`](../S85.LOCAL/S85.LOCAL/Infrastructure/IO/Simulation/GVLs/GVL_BathroomSimulation.TcGVL). The GVL declarations are the complete signal inventory; the list above is not exhaustive.
 
 `PlcTask` calls `MAIN` and `PRG_Tests`; `PRG_Tests` calls `TcUnit.RUN()`.
 The test suites are `fbButtonTests`, `fbLightTests`, `fbWorkshopTests`, `fbHomeTests`, `fbLightCatalogTests`, `fbLocalIntegrationTests`, `fbLightCommandTests`, `fbMqttLightProtocolTests`, `fbMqttConfigParserTests`, `fbMqttIntegrationQueueTests` and `fbMqttDiscoveryTests`.
@@ -102,6 +107,8 @@ No verified UmRT stop batch is documented here; use only an approved native stop
 
 ## Hardware mappings
 
+See the [button mapping configuration report](button-mapping.md) for physical button pairs, provisional channel defaults and commissioning steps.
+
 The project uses ED1809 input terminals and ED2809 output terminals under Device 1 (EtherCAT), Term 1 (EK1200).
 The `DI` and `DO` labels follow the user-approved screenshot order, separately for inputs and outputs.
 The field wiring has not been inspected, so confirm each terminal against the installed hardware before commissioning.
@@ -112,18 +119,48 @@ The field wiring has not been inspected, so confirm each terminal against the in
 | DI01 | Term 8 (ED1809) | 2 | `GVL_EntrywayIO.bLowerButton` | Entryway lower button | W.0008 ZUG W.0003 2-1 BU |
 | DI01 | Term 8 (ED1809) | 3 | `GVL_HallIO.bUpperButton` | Hall upper button | W.0022 ZUG W.0005 1-3 GN |
 | DI01 | Term 8 (ED1809) | 4 | `GVL_HallIO.bLowerButton` | Hall lower button | W.0023 ZUG W.0005 2-1 BU |
+| DI01 | Term 8 (ED1809) | 5 | `GVL_BathroomIO.bCabinetButton` | Bathroom cabinet button | Cabinet B, P-01b |
 | DI06 | Term 13 (ED1809) | 1 | `GVL_WorkshopIO.bButton` | Workshop button | W.0006 ZUG W.0001 1-3 GN |
 | DO01 | Term 4 (ED2809) | 1 | `GVL_EntrywayIO.bLightRelay` | Entryway light relay | W.0009 WAGO #1 |
 | DO01 | Term 4 (ED2809) | 2 | `GVL_HallIO.bOuterSpotsRelay` | Hall outer spots relay | W.0010 WAGO #2 |
 | DO01 | Term 4 (ED2809) | 3 | `GVL_HallIO.bMiddleSpotRelay` | Hall middle spot relay | W.0011 WAGO #3 |
+| DO01 | Term 4 (ED2809) | 4 | `GVL_BathroomIO.bMainRelay` | Bathroom main ceiling light relay | WAGO #4 |
+| DO01 | Term 4 (ED2809) | 5 | `GVL_BathroomIO.bMirrorRelay` | Bathroom mirror pendant relay | WAGO #5 |
 | DO06 | Term 21 (ED2809) | 1 | `GVL_WorkshopIO.bLightRelay` | Workshop light relay | W.0024 WAGO #40 |
 | DO06 | Term 21 (ED2809) | 2 | `GVL_EntrywayIO.bTemporaryLightRelay` | Entryway temporary light relay | W.0025 WAGO #41 |
+
+The following PROD rows preserve configured channel and legacy raw-symbol names. They do not confirm button functions, physical wiring or left/right sides. The provisional functional defaults are in the [button mapping configuration report](button-mapping.md): DI2-4 island, DI2-5 spots, DI2-6 dining, DI2-7 salon, DI1-9 dining and DI1-10 salon.
+
+| Configured channel | Legacy raw PLC variable | Historical label, not confirmed |
+|---|---|---|
+| DI1-6 | `GVL_KitchenIO.bHallKitchenButton` | Spot group |
+| DI2-4 | `GVL_KitchenIO.bUpperKitchenButton` | Kitchen group |
+| DI2-6 | `GVL_KitchenIO.bLowerKitchenButton` | Kitchen group |
+| DI1-9 | `GVL_LivingRoomIO.bMainButton` | LivingRoom main |
+| DI1-10 | `GVL_LivingRoomIO.bDiningButton` | LivingRoom dining |
+| DI2-1 | `GVL_LivingRoomIO.bTerraceChannel1` | Legacy raw channel |
+| DI2-2 | `GVL_LivingRoomIO.bTerraceChannel2` | Legacy raw channel |
+| DI1-11 | `GVL_BathroomIO.bMainButton` | Bathroom main |
+| DI1-7 | `GVL_KitchenIO.bHallIslandButton` | Kitchen group |
+| DI1-8 | `GVL_HallIO.bStairsButton` | Hall stairs |
+| DI2-5 | `GVL_KitchenIO.bUpperIslandButton` | Kitchen group |
+| DI2-7 | `GVL_KitchenIO.bLowerIslandButton` | Kitchen group |
+| DI2-8 | `GVL_KitchenIO.bAdditionalKitchenButton` | Kitchen group |
+| DO1-6 | `GVL_LivingRoomIO.bMainRelay` | LivingRoom main light relay |
+| DO1-7 | `GVL_LivingRoomIO.bDiningLeftRelay` | LivingRoom dining left relay |
+| DO1-8 | `GVL_LivingRoomIO.bDiningRightRelay` | LivingRoom dining right relay |
+| DO1-9 | `GVL_KitchenIO.bIslandLeftRelay` | Kitchen island left relay |
+| DO1-10 | `GVL_KitchenIO.bIslandRightRelay` | Kitchen island right relay |
+| DO1-11 | `GVL_KitchenIO.bMiddleSpotRelay` | Kitchen middle spot relay |
+| DO1-12 | `GVL_KitchenIO.bOuterSpotsRelay` | Kitchen outer spots relay |
+
+These links use logical module channels only. Legacy raw symbol names preserve source compatibility; they do not confirm functions or physical sides. Physical wiring remains unverified; do not infer terminal pins or wiring from these source links. Blinds, grinder and keys are excluded from this mapping and no links are added for them. DI2-3 remains deferred. DI1-12 through DI1-16 and DI2-9 remain unassigned because their roles are unknown. Current source configuration includes 19 DI and 14 DO links, 33 links total.
 
 GN and BU identify pair conductors at ZUG. They do not confirm installed wire colors.
 Each output commands its WAGO relay, not a luminaire directly.
 Output color references are informational: W.0026 #1 Entryway BN, W.0027 #2 outer spots BK, W.0028 #3 middle spot BN, and W.0029 #40 Workshop BN. W.0030 #41 temporary light has no recorded color.
 The channel numbers identify module channels, not addresses.
-All mappings are stored in `S85.PROD/S85.PROD.tsproj`.
+Hardware links are stored in `S85.PROD/S85.PROD.tsproj`. Shared button-pair mapping is provided by Core.
 
 ## Before activation
 
@@ -142,7 +179,8 @@ The Entryway lower button and Hall lower button toggle the Entryway main light r
 Core passes the Hall lower input to `FB_Location_Entryway.bHallLowerButton`; the hardware and simulation GVL names remain unchanged.
 The Entryway upper button toggles the temporary light relay.
 The Hall upper button turns both spot relays OFF if either is ON. Otherwise, it turns both ON.
-The spot outputs have independent states. Hall `main` represents their group, with state ON when either member is ON.
+The Bathroom cabinet button toggles only the mirror light. The separate main button toggles only the main light. Neither button uses double-click behavior. Each ignores a held input at startup until it is released and pressed again.
+Hall and Kitchen spot outputs have independent states. Each location's `main` represents its spot group, with state ON when either member is ON. LivingRoom `dining` represents both dining lights, with state ON when either member is ON. Kitchen `island` represents both island lights on the same basis.
 See [MQTT light integration](mqtt-light.md) for group and individual commands.
 The Workshop button toggles its own light relay.
 Holding or releasing a button does not toggle a relay.

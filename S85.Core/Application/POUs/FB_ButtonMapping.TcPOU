@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_ButtonMapping" Id="{94e83ed8-34b7-4793-8cce-4ff62e09950a}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_ButtonMapping
+VAR_INPUT
+    stChannels : ST_ButtonChannels;
+    stMapping : ST_ButtonMapping;
+END_VAR
+VAR_OUTPUT
+    stInputs : ST_HomeInputs;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[IF stMapping.bSwapP01e THEN
+    stInputs.Kitchen.bUpperIslandButton := stChannels.bDI2_5;
+    stInputs.Kitchen.bUpperKitchenButton := stChannels.bDI2_4;
+ELSE
+    stInputs.Kitchen.bUpperIslandButton := stChannels.bDI2_4;
+    stInputs.Kitchen.bUpperKitchenButton := stChannels.bDI2_5;
+END_IF
+stInputs.Kitchen.bLowerIslandButton := FALSE;
+stInputs.Kitchen.bLowerKitchenButton := FALSE;
+
+IF stMapping.bSwapP02e THEN
+    stInputs.LivingRoom.bKitchenDiningButton := stChannels.bDI2_7;
+    stInputs.LivingRoom.bKitchenMainButton := stChannels.bDI2_6;
+ELSE
+    stInputs.LivingRoom.bKitchenDiningButton := stChannels.bDI2_6;
+    stInputs.LivingRoom.bKitchenMainButton := stChannels.bDI2_7;
+END_IF
+
+IF stMapping.bSwapP09d THEN
+    stInputs.LivingRoom.bTerraceDiningButton := stChannels.bDI2_2;
+    stInputs.LivingRoom.bTerraceMainButton := stChannels.bDI2_1;
+ELSE
+    stInputs.LivingRoom.bTerraceDiningButton := stChannels.bDI2_1;
+    stInputs.LivingRoom.bTerraceMainButton := stChannels.bDI2_2;
+END_IF
+
+IF stMapping.bSwapStairsMiddle THEN
+    stInputs.LivingRoom.bDiningButton := stChannels.bDI1_10;
+    stInputs.LivingRoom.bMainButton := stChannels.bDI1_9;
+ELSE
+    stInputs.LivingRoom.bDiningButton := stChannels.bDI1_9;
+    stInputs.LivingRoom.bMainButton := stChannels.bDI1_10;
+END_IF
+
+IF stMapping.bSwapStairsBottom THEN
+    stInputs.Kitchen.bHallKitchenButton := stChannels.bDI1_7;
+    stInputs.Kitchen.bHallIslandButton := stChannels.bDI1_6;
+ELSE
+    stInputs.Kitchen.bHallKitchenButton := stChannels.bDI1_6;
+    stInputs.Kitchen.bHallIslandButton := stChannels.bDI1_7;
+END_IF]]></ST></Implementation>
+  </POU>
+</TcPlcObject>

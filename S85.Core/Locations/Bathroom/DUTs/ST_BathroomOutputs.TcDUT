@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_BathroomOutputs" Id="{d81ff5f7-3d1a-49d3-b99f-4dcf08c7fb12}">
+    <Declaration><![CDATA[TYPE ST_BathroomOutputs :
+STRUCT
+    bMainRelay : BOOL;
+    bMirrorRelay : BOOL;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

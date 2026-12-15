@@ -6,6 +6,10 @@ STRUCT
     Workshop : ST_WorkshopInputs;
     Entryway : ST_EntrywayInputs;
     Hall : ST_HallInputs;
+    Bathroom : ST_BathroomInputs;
+    LivingRoom : ST_LivingRoomInputs;
+    Kitchen : ST_KitchenInputs;
+    Staircase : ST_StaircaseInputs;
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

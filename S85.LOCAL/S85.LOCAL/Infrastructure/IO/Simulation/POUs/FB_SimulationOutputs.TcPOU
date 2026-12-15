@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1">
   <POU Name="FB_SimulationOutputs" Id="{08E3C851-D0E5-481E-8958-AB550A9E3685}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_SimulationOutputs
@@ -11,13 +11,33 @@ VAR_IN_OUT
     bEntrywayTemporaryLightRelay : BOOL;
     bHallOuterSpotsRelay : BOOL;
     bHallMiddleSpotRelay : BOOL;
+    bBathroomMainRelay : BOOL;
+    bBathroomMirrorRelay : BOOL;
+    bLivingRoomMainRelay : BOOL;
+    bLivingRoomDiningLeftRelay : BOOL;
+    bLivingRoomDiningRightRelay : BOOL;
+    bKitchenMiddleSpotRelay : BOOL;
+    bKitchenOuterSpotsRelay : BOOL;
+    bKitchenIslandLeftRelay : BOOL;
+    bKitchenIslandRightRelay : BOOL;
+    bStaircaseMainRelay : BOOL;
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[bWorkshopLightRelay := stOutputs.Workshop.bLightRelay;
 bEntrywayLightRelay := stOutputs.Entryway.bLightRelay;
 bEntrywayTemporaryLightRelay := stOutputs.Entryway.bTemporaryLightRelay;
 bHallOuterSpotsRelay := stOutputs.Hall.bOuterSpotsRelay;
-bHallMiddleSpotRelay := stOutputs.Hall.bMiddleSpotRelay;]]></ST>
+bHallMiddleSpotRelay := stOutputs.Hall.bMiddleSpotRelay;
+bBathroomMainRelay := stOutputs.Bathroom.bMainRelay;
+bBathroomMirrorRelay := stOutputs.Bathroom.bMirrorRelay;
+bLivingRoomMainRelay := stOutputs.LivingRoom.bMainRelay;
+bLivingRoomDiningLeftRelay := stOutputs.LivingRoom.bDiningLeftRelay;
+bLivingRoomDiningRightRelay := stOutputs.LivingRoom.bDiningRightRelay;
+bKitchenMiddleSpotRelay := stOutputs.Kitchen.bMiddleSpotRelay;
+bKitchenOuterSpotsRelay := stOutputs.Kitchen.bOuterSpotsRelay;
+bKitchenIslandLeftRelay := stOutputs.Kitchen.bIslandLeftRelay;
+bKitchenIslandRightRelay := stOutputs.Kitchen.bIslandRightRelay;
+bStaircaseMainRelay := stOutputs.Staircase.bMainRelay;]]></ST>
     </Implementation>
   </POU>
 </TcPlcObject>

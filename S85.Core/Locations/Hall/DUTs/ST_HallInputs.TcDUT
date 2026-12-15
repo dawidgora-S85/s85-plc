@@ -5,6 +5,7 @@
 STRUCT
     bUpperButton : BOOL;
     bLowerButton : BOOL;
+    bStairsButton : BOOL;
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

@@ -4,6 +4,7 @@
     <Declaration><![CDATA[VAR_GLOBAL
     bUpperButton : BOOL;
     bLowerButton : BOOL;
+    bStairsButton : BOOL;
     bOuterSpotsRelay : BOOL;
     bMiddleSpotRelay : BOOL;
 END_VAR]]></Declaration>

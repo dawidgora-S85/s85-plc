@@ -4,6 +4,8 @@
     <Declaration><![CDATA[VAR_GLOBAL
     bUpperButton AT %I* : BOOL;
     bLowerButton AT %I* : BOOL;
+    // Planned DI1-8; EtherCAT source link configured per plan; physical wiring remains unverified.
+    bStairsButton AT %I* : BOOL;
     bOuterSpotsRelay AT %Q* : BOOL;
     bMiddleSpotRelay AT %Q* : BOOL;
 END_VAR]]></Declaration>

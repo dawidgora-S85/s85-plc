@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_StaircaseTests" Id="{D9A01C2C-6405-42CE-A056-9AE89E255706}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_StaircaseTests EXTENDS TcUnit.FB_TestSuite
+VAR
+    fbHome : FB_Home;
+    stInputs : ST_HomeInputs;
+    stOutputs : ST_HomeOutputs;
+    stCommand : ST_LightCommand;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[ButtonAndCatalog();
+SimulationRoundTrip();]]></ST></Implementation>
+    <Method Name="ButtonAndCatalog" Id="{D9A01C2C-6405-42CE-A056-9AE89E255707}">
+      <Declaration><![CDATA[METHOD PRIVATE ButtonAndCatalog]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Staircase button toggles one main circuit and publishes catalog entry');
+IF TcUnit.IS_TEST_FINISHED('Staircase button toggles one main circuit and publishes catalog entry') THEN RETURN; END_IF
+stInputs.Staircase.bButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := fbHome.aLights[19].bOn, Message := 'Staircase snapshot starts off');
+stInputs.Staircase.bButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Staircase.bMainRelay, Message := 'Press turns staircase circuit on');
+AssertFalse(Condition := stOutputs.Workshop.bLightRelay, Message := 'Staircase toggle leaves Workshop circuit off');
+AssertTrue(Condition := fbHome.aLights[19].sLocationId = 'H.01-11', Message := 'Staircase catalog location id');
+AssertTrue(Condition := fbHome.aLights[19].sId = 'main', Message := 'Staircase catalog local id');
+AssertTrue(Condition := fbHome.aLights[19].bOn, Message := 'Catalog snapshot follows staircase output');
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Staircase.bMainRelay, Message := 'Held button does not retrigger');
+stInputs.Staircase.bButton := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+stInputs.Staircase.bButton := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertFalse(Condition := stOutputs.Staircase.bMainRelay, Message := 'Release and repress toggles circuit off');
+stCommand.bValid := TRUE;
+stCommand.sLocationId := 'H.01-11';
+stCommand.sLightId := 'main';
+stCommand.bTargetOn := TRUE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Staircase.bMainRelay, Message := 'Home command addresses staircase main light');
+AssertTrue(Condition := fbHome.nLightCount = 19, Message := 'Home catalog count includes staircase');
+stCommand.sLocationId := 'H.01-02';
+stCommand.sLightId := 'main';
+stCommand.bTargetOn := FALSE;
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Staircase.bMainRelay, Message := 'Command for another location does not change staircase');
+stCommand.sLocationId := 'H.01-11';
+stCommand.sLightId := 'missing';
+fbHome(stInputs := stInputs, stCommand := stCommand, stOutputs => stOutputs);
+AssertTrue(Condition := stOutputs.Staircase.bMainRelay, Message := 'Unknown staircase light id is ignored');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="SimulationRoundTrip" Id="{D9A01C2C-6405-42CE-A056-9AE89E255708}">
+      <Declaration><![CDATA[METHOD PRIVATE SimulationRoundTrip
+VAR
+    fbInputs : FB_SimulationInputs;
+    fbOutputs : FB_SimulationOutputs;
+    fbLocalHome : FB_Home;
+    stLocalInputs : ST_HomeInputs;
+    stLocalOutputs : ST_HomeOutputs;
+    bButton : BOOL;
+    bOutput : BOOL;
+    bWorkshopRelay : BOOL;
+    bEntrywayRelay : BOOL;
+    bTemporaryRelay : BOOL;
+    bHallOuterRelay : BOOL;
+    bHallMiddleRelay : BOOL;
+    bBathroomMainRelay : BOOL;
+    bBathroomMirrorRelay : BOOL;
+    bLivingMainRelay : BOOL;
+    bDiningLeftRelay : BOOL;
+    bDiningRightRelay : BOOL;
+    bKitchenMiddleRelay : BOOL;
+    bKitchenOuterRelay : BOOL;
+    bIslandLeftRelay : BOOL;
+    bIslandRightRelay : BOOL;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Staircase simulation adapters round-trip one button and relay');
+IF TcUnit.IS_TEST_FINISHED('Staircase simulation adapters round-trip one button and relay') THEN RETURN; END_IF
+bButton := FALSE;
+fbInputs(bStaircaseButton := bButton, stInputs => stLocalInputs);
+fbLocalHome(stInputs := stLocalInputs, stOutputs => stLocalOutputs);
+fbOutputs(stOutputs := stLocalOutputs, bWorkshopLightRelay := bWorkshopRelay, bEntrywayLightRelay := bEntrywayRelay, bEntrywayTemporaryLightRelay := bTemporaryRelay, bHallOuterSpotsRelay := bHallOuterRelay, bHallMiddleSpotRelay := bHallMiddleRelay, bBathroomMainRelay := bBathroomMainRelay, bBathroomMirrorRelay := bBathroomMirrorRelay, bLivingRoomMainRelay := bLivingMainRelay, bLivingRoomDiningLeftRelay := bDiningLeftRelay, bLivingRoomDiningRightRelay := bDiningRightRelay, bKitchenMiddleSpotRelay := bKitchenMiddleRelay, bKitchenOuterSpotsRelay := bKitchenOuterRelay, bKitchenIslandLeftRelay := bIslandLeftRelay, bKitchenIslandRightRelay := bIslandRightRelay, bStaircaseMainRelay := bOutput);
+AssertFalse(Condition := stLocalInputs.Staircase.bButton, Message := 'Simulation button maps low');
+AssertFalse(Condition := bOutput, Message := 'Simulation relay maps initial off state');
+bButton := TRUE;
+fbInputs(bStaircaseButton := bButton, stInputs => stLocalInputs);
+fbLocalHome(stInputs := stLocalInputs, stOutputs => stLocalOutputs);
+fbOutputs(stOutputs := stLocalOutputs, bWorkshopLightRelay := bWorkshopRelay, bEntrywayLightRelay := bEntrywayRelay, bEntrywayTemporaryLightRelay := bTemporaryRelay, bHallOuterSpotsRelay := bHallOuterRelay, bHallMiddleSpotRelay := bHallMiddleRelay, bBathroomMainRelay := bBathroomMainRelay, bBathroomMirrorRelay := bBathroomMirrorRelay, bLivingRoomMainRelay := bLivingMainRelay, bLivingRoomDiningLeftRelay := bDiningLeftRelay, bLivingRoomDiningRightRelay := bDiningRightRelay, bKitchenMiddleSpotRelay := bKitchenMiddleRelay, bKitchenOuterSpotsRelay := bKitchenOuterRelay, bKitchenIslandLeftRelay := bIslandLeftRelay, bKitchenIslandRightRelay := bIslandRightRelay, bStaircaseMainRelay := bOutput);
+AssertTrue(Condition := stLocalInputs.Staircase.bButton, Message := 'Simulation button reaches staircase Core input');
+AssertTrue(Condition := bOutput, Message := 'Staircase Core output reaches simulation relay');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

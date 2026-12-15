@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_Location_Kitchen" Id="{7e958a53-794f-4f62-b105-3f92735bbd88}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Location_Kitchen
+VAR_INPUT
+    stInputs : ST_KitchenInputs;
+    stCommand : ST_LightCommand;
+END_VAR
+VAR_OUTPUT
+    stOutputs : ST_KitchenOutputs;
+    aLights : ARRAY[1..6] OF ST_LightInfo;
+END_VAR
+VAR CONSTANT
+    cLocationId : STRING(16) := 'H.01-06';
+    {attribute 'TcEncoding' := 'UTF-8'}
+    cLocationName : STRING(64) := UTF8#'Kuchnia';
+    cMainId : STRING(16) := 'main';
+    cMiddleId : STRING(16) := 'middle_spot';
+    cOuterId : STRING(16) := 'outer_spots';
+    cIslandId : STRING(16) := 'island';
+    cIslandLeftId : STRING(16) := 'island_left';
+    cIslandRightId : STRING(16) := 'island_right';
+END_VAR
+VAR
+    fbMiddle : FB_Light;
+    fbOuter : FB_Light;
+    fbIslandLeft : FB_Light;
+    fbIslandRight : FB_Light;
+    bHallKitchenArmed : BOOL;
+    bUpperKitchenArmed : BOOL;
+    bLowerKitchenArmed : BOOL;
+    bAdditionalKitchenArmed : BOOL;
+    bHallIslandArmed : BOOL;
+    bUpperIslandArmed : BOOL;
+    bLowerIslandArmed : BOOL;
+    bKitchenEdge : BOOL;
+    bIslandEdge : BOOL;
+    bTargetOn : BOOL;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[bKitchenEdge := FALSE;
+IF stInputs.bHallKitchenButton AND bHallKitchenArmed THEN bKitchenEdge := TRUE; END_IF
+IF stInputs.bUpperKitchenButton AND bUpperKitchenArmed THEN bKitchenEdge := TRUE; END_IF
+IF stInputs.bLowerKitchenButton AND bLowerKitchenArmed THEN bKitchenEdge := TRUE; END_IF
+IF stInputs.bAdditionalKitchenButton AND bAdditionalKitchenArmed THEN bKitchenEdge := TRUE; END_IF
+IF stInputs.bHallKitchenButton THEN bHallKitchenArmed := FALSE; ELSE bHallKitchenArmed := TRUE; END_IF
+IF stInputs.bUpperKitchenButton THEN bUpperKitchenArmed := FALSE; ELSE bUpperKitchenArmed := TRUE; END_IF
+IF stInputs.bLowerKitchenButton THEN bLowerKitchenArmed := FALSE; ELSE bLowerKitchenArmed := TRUE; END_IF
+IF stInputs.bAdditionalKitchenButton THEN bAdditionalKitchenArmed := FALSE; ELSE bAdditionalKitchenArmed := TRUE; END_IF
+bIslandEdge := FALSE;
+IF stInputs.bHallIslandButton AND bHallIslandArmed THEN bIslandEdge := TRUE; END_IF
+IF stInputs.bUpperIslandButton AND bUpperIslandArmed THEN bIslandEdge := TRUE; END_IF
+IF stInputs.bLowerIslandButton AND bLowerIslandArmed THEN bIslandEdge := TRUE; END_IF
+IF stInputs.bHallIslandButton THEN bHallIslandArmed := FALSE; ELSE bHallIslandArmed := TRUE; END_IF
+IF stInputs.bUpperIslandButton THEN bUpperIslandArmed := FALSE; ELSE bUpperIslandArmed := TRUE; END_IF
+IF stInputs.bLowerIslandButton THEN bLowerIslandArmed := FALSE; ELSE bLowerIslandArmed := TRUE; END_IF
+
+bTargetOn := stCommand.bTargetOn;
+IF bKitchenEdge THEN bTargetOn := NOT (fbMiddle.bOn OR fbOuter.bOn); END_IF
+fbMiddle(bToggle := FALSE, bSetValid := bKitchenEdge OR (stCommand.bValid AND stCommand.sLocationId = cLocationId AND (stCommand.sLightId = cMainId OR stCommand.sLightId = cMiddleId)), bTargetOn := bTargetOn);
+fbOuter(bToggle := FALSE, bSetValid := bKitchenEdge OR (stCommand.bValid AND stCommand.sLocationId = cLocationId AND (stCommand.sLightId = cMainId OR stCommand.sLightId = cOuterId)), bTargetOn := bTargetOn);
+bTargetOn := stCommand.bTargetOn;
+IF bIslandEdge THEN bTargetOn := NOT (fbIslandLeft.bOn OR fbIslandRight.bOn); END_IF
+fbIslandLeft(bToggle := FALSE, bSetValid := bIslandEdge OR (stCommand.bValid AND stCommand.sLocationId = cLocationId AND (stCommand.sLightId = cIslandId OR stCommand.sLightId = cIslandLeftId)), bTargetOn := bTargetOn);
+fbIslandRight(bToggle := FALSE, bSetValid := bIslandEdge OR (stCommand.bValid AND stCommand.sLocationId = cLocationId AND (stCommand.sLightId = cIslandId OR stCommand.sLightId = cIslandRightId)), bTargetOn := bTargetOn);
+stOutputs.bMiddleSpotRelay := fbMiddle.bOn; stOutputs.bOuterSpotsRelay := fbOuter.bOn;
+stOutputs.bIslandLeftRelay := fbIslandLeft.bOn; stOutputs.bIslandRightRelay := fbIslandRight.bOn;
+
+aLights[1].sLocationId := cLocationId; aLights[1].sLocationName := cLocationName; aLights[1].sId := cMainId; aLights[1].sName := UTF8#'Oświetlenie główne'; aLights[1].bOn := stOutputs.bMiddleSpotRelay OR stOutputs.bOuterSpotsRelay;
+aLights[2].sLocationId := cLocationId; aLights[2].sLocationName := cLocationName; aLights[2].sId := cMiddleId; aLights[2].sName := UTF8#'Spot środkowy'; aLights[2].bOn := stOutputs.bMiddleSpotRelay;
+aLights[3].sLocationId := cLocationId; aLights[3].sLocationName := cLocationName; aLights[3].sId := cOuterId; aLights[3].sName := UTF8#'Spoty zewnętrzne'; aLights[3].bOn := stOutputs.bOuterSpotsRelay;
+aLights[4].sLocationId := cLocationId; aLights[4].sLocationName := cLocationName; aLights[4].sId := cIslandId; aLights[4].sName := UTF8#'Oświetlenie wyspy'; aLights[4].bOn := stOutputs.bIslandLeftRelay OR stOutputs.bIslandRightRelay;
+aLights[5].sLocationId := cLocationId; aLights[5].sLocationName := cLocationName; aLights[5].sId := cIslandLeftId; aLights[5].sName := UTF8#'Lewa lampa wyspy'; aLights[5].bOn := stOutputs.bIslandLeftRelay;
+aLights[6].sLocationId := cLocationId; aLights[6].sLocationName := cLocationName; aLights[6].sId := cIslandRightId; aLights[6].sName := UTF8#'Prawa lampa wyspy'; aLights[6].bOn := stOutputs.bIslandRightRelay;]]></ST></Implementation>
+  </POU>
+</TcPlcObject>

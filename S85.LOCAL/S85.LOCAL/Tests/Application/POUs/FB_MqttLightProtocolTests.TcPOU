@@ -11,7 +11,8 @@ BuildTopicsAndAcceptDuplicateSets();
 SnapshotAndRetryUseCurrentState();
 FifoWraparoundPreservesRoutesAndTargets();
 OversizedInventoryIsRejectedSafely();
-HallSetTopicsRouteAllCatalogCommands();]]></ST></Implementation>
+HallSetTopicsRouteAllCatalogCommands();
+FullCatalogCapacity();]]></ST></Implementation>
     <Method Name="FifoCapacityOrderOverflow" Id="{79d4acd2-a872-4f85-889d-3e8c608aa069}">
       <Declaration><![CDATA[METHOD PRIVATE FifoCapacityOrderOverflow
 VAR
@@ -213,7 +214,7 @@ TEST_FINISHED();]]></ST></Implementation>
       <Declaration><![CDATA[METHOD PRIVATE OversizedInventoryIsRejectedSafely
 VAR
     fbProtocol : FB_MqttLightProtocol;
-    aLights : ARRAY[1..17] OF ST_LightInfo;
+    aLights : ARRAY[1..33] OF ST_LightInfo;
 END_VAR]]></Declaration>
       <Implementation><ST><![CDATA[TEST('Inventories above protocol capacity reject commands and state planning safely');
 aLights[1].sLocationId := 'H.01-09';
@@ -244,6 +245,55 @@ stCommand := fbProtocol.Pop();
 AssertTrue(Condition := stCommand.bValid AND stCommand.sLocationId = 'H.01-02' AND stCommand.sLightId = 'outer_spots' AND NOT stCommand.bTargetOn, Message := 'Hall outer topic resolves to outer member command');
 stCommand := fbProtocol.Pop();
 AssertTrue(Condition := stCommand.bValid AND stCommand.sLocationId = 'H.01-02' AND stCommand.sLightId = 'middle_spot' AND stCommand.bTargetOn, Message := 'Hall middle topic resolves to middle member command');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="FullCatalogCapacity" Id="{b1c1fdc9-c435-4a31-9026-3e67240483c1}">
+      <Declaration><![CDATA[METHOD PRIVATE FullCatalogCapacity
+VAR
+    fbProtocol : FB_MqttLightProtocol;
+    aLights : ARRAY[1..32] OF ST_LightInfo;
+    stCommand : ST_LightCommand;
+    i : INT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Protocol accepts the full thirty-two-light catalog for commands and state planning');
+FOR i := 1 TO 32 DO
+    aLights[i].sLocationId := 'H.01-09';
+    aLights[i].sId := CONCAT('light', INT_TO_STRING(i));
+    aLights[i].bOn := (i MOD 2) = 0;
+END_FOR
+fbProtocol.SetConnection(bNewReady := TRUE);
+AssertTrue(Condition := fbProtocol.Receive(sTopic := 's85/locations/H.01-09/lights/light32/set', sPayload := 'ON', nPayloadSize := 2, aLights := aLights), Message := 'SET targeting catalog entry 32 is accepted');
+stCommand := fbProtocol.Pop();
+AssertTrue(Condition := stCommand.bValid AND stCommand.sLocationId = 'H.01-09' AND stCommand.sLightId = 'light32' AND stCommand.bTargetOn, Message := 'SET command preserves entry 32 identity and target');
+FOR i := 1 TO 32 DO
+    fbProtocol.PlanState(aLights := aLights);
+    AssertTrue(Condition := fbProtocol.bPublishPending AND fbProtocol.nStateIndex = i, Message := 'State snapshot plans every catalog index in order');
+    fbProtocol.ConfirmPublish(bAccepted := TRUE);
+END_FOR
+fbProtocol.PlanState(aLights := aLights);
+AssertFalse(Condition := fbProtocol.bPublishPending, Message := 'All thirty-two state entries are accepted with no pending work');
+fbProtocol.RequestSnapshot();
+FOR i := 1 TO 32 DO
+    fbProtocol.PlanState(aLights := aLights);
+    AssertTrue(Condition := fbProtocol.bPublishPending AND fbProtocol.nStateIndex = i, Message := 'Requested snapshot replans every catalog index');
+    fbProtocol.ConfirmPublish(bAccepted := TRUE);
+END_FOR
+fbProtocol.PlanState(aLights := aLights);
+AssertFalse(Condition := fbProtocol.bPublishPending, Message := 'Requested thirty-two-entry snapshot settles');
+fbProtocol.SetConnection(bNewReady := FALSE);
+fbProtocol.SetConnection(bNewReady := TRUE);
+fbProtocol.RequestSnapshot();
+FOR i := 1 TO 32 DO
+    fbProtocol.PlanState(aLights := aLights);
+    AssertTrue(Condition := fbProtocol.bPublishPending AND fbProtocol.nStateIndex = i, Message := 'Reconnect replays every catalog index');
+    fbProtocol.ConfirmPublish(bAccepted := TRUE);
+END_FOR
+fbProtocol.PlanState(aLights := aLights);
+AssertFalse(Condition := fbProtocol.bPublishPending, Message := 'Reconnect thirty-two-entry snapshot settles');
+fbProtocol.nLightCount := 33;
+AssertFalse(Condition := fbProtocol.Receive(sTopic := 's85/locations/H.01-09/lights/light32/set', sPayload := 'ON', nPayloadSize := 2, aLights := aLights), Message := 'Catalog count 33 rejects SET');
+fbProtocol.PlanState(aLights := aLights);
+AssertFalse(Condition := fbProtocol.bPublishPending, Message := 'Catalog count 33 rejects state planning');
 TEST_FINISHED();]]></ST></Implementation>
     </Method>
     <Method Name="InitializeCatalog" Id="{c5e83964-e925-49dc-83c4-2a6248042fe0}">

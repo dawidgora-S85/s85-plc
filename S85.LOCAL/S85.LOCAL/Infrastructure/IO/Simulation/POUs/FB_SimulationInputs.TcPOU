@@ -8,16 +8,55 @@ VAR_INPUT
     bEntrywayUpperButton : BOOL;
     bHallUpperButton : BOOL;
     bHallLowerButton : BOOL;
+    bBathroomCabinetButton : BOOL;
+    bBathroomMainButton : BOOL;
+    bHallStairsButton : BOOL;
+    stMapping : ST_ButtonMapping;
+    bLivingRoomMainButton : BOOL;
+    bLivingRoomDiningButton : BOOL;
+    bTerraceChannel1 : BOOL;
+    bTerraceChannel2 : BOOL;
+    bKitchenHallButton : BOOL;
+    bKitchenUpperButton : BOOL;
+    bKitchenLowerButton : BOOL;
+    bKitchenAdditionalButton : BOOL;
+    bKitchenHallIslandButton : BOOL;
+    bKitchenUpperIslandButton : BOOL;
+    bKitchenLowerIslandButton : BOOL;
+    bStaircaseButton : BOOL;
 END_VAR
 VAR_OUTPUT
     stInputs : ST_HomeInputs;
+END_VAR
+VAR
+    fbButtonMapping : FB_ButtonMapping;
+    stChannels : ST_ButtonChannels;
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[stInputs.Workshop.bButton := bWorkshopButton;
 stInputs.Entryway.bLowerButton := bEntrywayLowerButton;
 stInputs.Entryway.bUpperButton := bEntrywayUpperButton;
 stInputs.Hall.bUpperButton := bHallUpperButton;
-stInputs.Hall.bLowerButton := bHallLowerButton;]]></ST>
+stInputs.Hall.bLowerButton := bHallLowerButton;
+stInputs.Bathroom.bCabinetButton := bBathroomCabinetButton;
+stInputs.Bathroom.bMainButton := bBathroomMainButton;
+stInputs.Hall.bStairsButton := bHallStairsButton;
+stChannels.bDI1_6 := bKitchenHallButton;
+stChannels.bDI1_7 := bKitchenHallIslandButton;
+stChannels.bDI1_9 := bLivingRoomMainButton;
+stChannels.bDI1_10 := bLivingRoomDiningButton;
+stChannels.bDI2_1 := bTerraceChannel1;
+stChannels.bDI2_2 := bTerraceChannel2;
+stChannels.bDI2_4 := bKitchenUpperButton;
+stChannels.bDI2_5 := bKitchenUpperIslandButton;
+stChannels.bDI2_6 := bKitchenLowerButton;
+stChannels.bDI2_7 := bKitchenLowerIslandButton;
+fbButtonMapping(stChannels := stChannels, stMapping := stMapping);
+stInputs.LivingRoom := fbButtonMapping.stInputs.LivingRoom;
+stInputs.Kitchen := fbButtonMapping.stInputs.Kitchen;
+stInputs.Kitchen.bAdditionalKitchenButton := bKitchenAdditionalButton;
+stInputs.Staircase.bButton := bStaircaseButton;
+]]></ST>
     </Implementation>
   </POU>
 </TcPlcObject>
