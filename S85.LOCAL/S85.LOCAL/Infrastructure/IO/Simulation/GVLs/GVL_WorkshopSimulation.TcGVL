@@ -3,6 +3,30 @@
   <GVL Name="GVL_WorkshopSimulation" Id="{45436E6A-4F26-4402-B386-C69AEFB90D94}">
     <Declaration><![CDATA[VAR_GLOBAL
     bButton : BOOL;
+    bShutterEnabled : BOOL := FALSE;
+    bHasShutterButtons : BOOL := TRUE;
+    bShutterButtonUp : BOOL;
+    bShutterButtonDown : BOOL;
+    bShutterUpRelay : BOOL;
+    bShutterDownRelay : BOOL;
+    bShutterPositionKnown : BOOL;
+    fShutterEstimatedPosition : LREAL;
+    bShutterSimulatedPositionKnown : BOOL := TRUE;
+    fShutterSimulatedActualPosition : LREAL;
+    bShutterObstructed : BOOL;
+    tShutterPlantOpenTime : TIME := T#10S;
+    tShutterPlantCloseTime : TIME := T#12S;
+    bShutterPlantMoving : BOOL;
+    bShutterPlantIllegalDirections : BOOL;
+    bShutterFault : BOOL;
+    nShutterFault : UINT;
+    eShutterMotion : E_ShutterMotion;
+    bShutterConfigValid : BOOL;
+    bSaveShutterConfig : BOOL;
+    bShutterPersistenceBusy : BOOL;
+    bShutterPersistenceError : BOOL;
+    nShutterPersistenceError : UDINT;
+    bShutterPersistenceSaved : BOOL;
     bLightRelay : BOOL;
 END_VAR]]></Declaration>
   </GVL>

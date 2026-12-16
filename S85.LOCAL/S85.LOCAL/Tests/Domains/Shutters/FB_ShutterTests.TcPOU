@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_ShutterTests" Id="{A5F1BD29-A077-4939-B341-4A04C360C40A}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_ShutterTests EXTENDS TcUnit.FB_TestSuite
+]]></Declaration>
+    <Implementation><ST><![CDATA[SafeStartup();
+ReferenceAndPosition();
+ButtonStopSequence();
+BothButtonsLatch();
+ReverseDeadTime();
+InterruptedReference();
+InvalidConfiguration();
+HaOnlyAndDisable();
+NonlinearCalibration();
+ChangedConfigStops();
+StopWinsLocalStart();
+RestartClearsMotion();]]></ST></Implementation>
+    <Method Name="Config" Id="{A5F1BD29-A077-4939-B341-4A04C360C40B}">
+      <Declaration><![CDATA[METHOD PRIVATE Config : ST_ShutterConfig]]></Declaration>
+      <Implementation><ST><![CDATA[Config.tOpenTime := T#1S;
+Config.tCloseTime := T#1S;
+Config.tReverseDelay := T#200MS;
+Config.tEndMargin := T#100MS;
+Config.tMaxRunTime := T#5S;
+Config.bCalibrated := TRUE;]]></ST></Implementation>
+    </Method>
+    <Method Name="SafeStartup" Id="{A5F1BD29-A077-4939-B341-4A04C360C40C}">
+      <Declaration><![CDATA[METHOD PRIVATE SafeStartup
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter startup ignores held button and rejects unknown percent');
+IF TcUnit.IS_TEST_FINISHED('Shutter startup ignores held button and rejects unknown percent') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, bHasButtons := TRUE, bButtonUp := TRUE, tCycleTime := T#10MS);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Held startup input does not move');
+AssertFalse(Condition := fb.stStatus.bPositionKnown, Message := 'Startup position is unknown');
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.SetPosition;
+cmd.fPosition := 50.0;
+fb(stCommand := cmd, bButtonUp := FALSE);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Unknown position rejects percent target');
+cmd.bExecute := FALSE;
+fb(stCommand := cmd, bButtonUp := TRUE);
+AssertTrue(Condition := fb.bUpRelay AND NOT fb.bDownRelay, Message := 'Fresh local press starts opening');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="ReferenceAndPosition" Id="{A5F1BD29-A077-4939-B341-4A04C360C40D}">
+      <Declaration><![CDATA[METHOD PRIVATE ReferenceAndPosition
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+    i : UINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter reference establishes endpoint and percent travel');
+IF TcUnit.IS_TEST_FINISHED('Shutter reference establishes endpoint and percent travel') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, tCycleTime := T#10MS);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stCommand := cmd);
+cmd.bExecute := FALSE;
+FOR i := 1 TO 160 DO
+    fb(stCommand := cmd);
+    AssertFalse(Condition := fb.bUpRelay AND fb.bDownRelay, Message := 'Reference directions exclusive');
+END_FOR
+AssertTrue(Condition := fb.stStatus.bPositionKnown, Message := 'Full time reference establishes estimate');
+AssertTrue(Condition := ABS(fb.stStatus.fPosition - 100.0) < 0.1, Message := 'Open reference is 100 percent');
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.SetPosition;
+cmd.fPosition := 50.0;
+fb(stCommand := cmd);
+cmd.bExecute := FALSE;
+FOR i := 1 TO 120 DO fb(stCommand := cmd); END_FOR
+AssertTrue(Condition := ABS(fb.stStatus.fPosition - 50.0) < 1.1, Message := 'Target stops at half opening');
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Target stops both relays');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="ButtonStopSequence" Id="{A5F1BD29-A077-4939-B341-4A04C360C40E}">
+      <Declaration><![CDATA[METHOD PRIVATE ButtonStopSequence
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter any button stops moving and held press does not restart');
+IF TcUnit.IS_TEST_FINISHED('Shutter any button stops moving and held press does not restart') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, bHasButtons := TRUE, tCycleTime := T#10MS);
+fb(bButtonDown := TRUE);
+AssertTrue(Condition := fb.bDownRelay, Message := 'Down press starts closing');
+fb(bButtonDown := FALSE);
+AssertTrue(Condition := fb.bDownRelay, Message := 'Release does not stop latched travel');
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Close;
+fb(bButtonUp := TRUE, stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Local stop defeats same-scan HA close');
+cmd.bExecute := FALSE;
+fb(stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Held press never restarts after stop');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="BothButtonsLatch" Id="{A5F1BD29-A077-4939-B341-4A04C360C40F}">
+      <Declaration><![CDATA[METHOD PRIVATE BothButtonsLatch
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter both buttons inhibit until both released');
+IF TcUnit.IS_TEST_FINISHED('Shutter both buttons inhibit until both released') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, bHasButtons := TRUE, tCycleTime := T#10MS);
+fb(bButtonUp := TRUE, bButtonDown := TRUE);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(bButtonUp := FALSE, stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Partial release keeps inhibit against HA');
+cmd.bExecute := FALSE;
+fb(bButtonDown := FALSE, stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Release alone never initiates travel');
+fb(bButtonUp := TRUE);
+AssertTrue(Condition := fb.bUpRelay, Message := 'Fresh press after full release is accepted');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="ReverseDeadTime" Id="{A5F1BD29-A077-4939-B341-4A04C360C410}">
+      <Declaration><![CDATA[METHOD PRIVATE ReverseDeadTime
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+    i : UINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter reversal and stop restart preserve dead time');
+IF TcUnit.IS_TEST_FINISHED('Shutter reversal and stop restart preserve dead time') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, tCycleTime := T#10MS);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stCommand := cmd);
+AssertTrue(Condition := fb.bUpRelay, Message := 'Open direction starts');
+cmd.eAction := E_ShutterAction.Stop;
+fb(stCommand := cmd);
+cmd.eAction := E_ShutterAction.Close;
+fb(stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Immediate reverse after stop waits');
+cmd.bExecute := FALSE;
+FOR i := 1 TO 10 DO
+    fb(stCommand := cmd);
+    AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'No output within reverse interval');
+END_FOR
+FOR i := 1 TO 20 DO fb(stCommand := cmd); END_FOR
+AssertTrue(Condition := fb.bDownRelay AND NOT fb.bUpRelay, Message := 'Reverse starts after dead time');
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Direct HA reversal also waits');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="InterruptedReference" Id="{A5F1BD29-A077-4939-B341-4A04C360C411}">
+      <Declaration><![CDATA[METHOD PRIVATE InterruptedReference
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter interrupted reference never claims known position');
+IF TcUnit.IS_TEST_FINISHED('Shutter interrupted reference never claims known position') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, tCycleTime := T#10MS);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Close;
+fb(stCommand := cmd);
+cmd.eAction := E_ShutterAction.Stop;
+fb(stCommand := cmd);
+AssertFalse(Condition := fb.stStatus.bPositionKnown, Message := 'Stop before endpoint retains unknown position');
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Stop deenergizes both outputs');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="InvalidConfiguration" Id="{A5F1BD29-A077-4939-B341-4A04C360C412}">
+      <Declaration><![CDATA[METHOD PRIVATE InvalidConfiguration
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter invalid and nonmonotonic calibration inhibit motion');
+IF TcUnit.IS_TEST_FINISHED('Shutter invalid and nonmonotonic calibration inhibit motion') THEN RETURN; END_IF
+cfg := Config();
+cfg.tOpenTime := T#0MS;
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stConfig := cfg, stCommand := cmd, bEnabled := TRUE, tCycleTime := T#10MS);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Zero time fails closed');
+cfg := Config();
+cfg.bUseOpenCalibration := TRUE;
+cfg.nOpenPointCount := 2;
+cfg.aOpenPoints[1].fPosition := 25.0;
+cfg.aOpenPoints[1].tElapsed := T#400MS;
+cfg.aOpenPoints[2].fPosition := 50.0;
+cfg.aOpenPoints[2].tElapsed := T#200MS;
+fb(stConfig := cfg);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Nonmonotonic curve fails closed');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="HaOnlyAndDisable" Id="{A5F1BD29-A077-4939-B341-4A04C360C413}">
+      <Declaration><![CDATA[METHOD PRIVATE HaOnlyAndDisable
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter HA-only ignores buttons and disabling stops');
+IF TcUnit.IS_TEST_FINISHED('Shutter HA-only ignores buttons and disabling stops') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, bHasButtons := FALSE, tCycleTime := T#10MS);
+fb(bButtonUp := TRUE, bButtonDown := TRUE);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stCommand := cmd);
+AssertTrue(Condition := fb.bUpRelay, Message := 'HA-only shutter ignores absent button inputs');
+cmd.bExecute := FALSE;
+fb(stCommand := cmd, bEnabled := FALSE);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Disable stops motion');
+fb(bEnabled := TRUE);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'Enable never resumes old goal');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="NonlinearCalibration" Id="{A5F1BD29-A077-4939-B341-4A04C360C414}">
+      <Declaration><![CDATA[METHOD PRIVATE NonlinearCalibration
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+    i : UINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter directional curves map elapsed time and reverse partial travel');
+IF TcUnit.IS_TEST_FINISHED('Shutter directional curves map elapsed time and reverse partial travel') THEN RETURN; END_IF
+cfg := Config();
+cfg.bUseOpenCalibration := TRUE;
+cfg.nOpenPointCount := 1;
+cfg.aOpenPoints[1].fPosition := 50.0;
+cfg.aOpenPoints[1].tElapsed := T#300MS;
+cfg.bUseCloseCalibration := TRUE;
+cfg.nClosePointCount := 1;
+cfg.aClosePoints[1].fPosition := 50.0;
+cfg.aClosePoints[1].tElapsed := T#700MS;
+fb(stConfig := cfg, bEnabled := TRUE, tCycleTime := T#10MS);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Close;
+fb(stCommand := cmd);
+cmd.bExecute := FALSE;
+FOR i := 1 TO 140 DO fb(stCommand := cmd); END_FOR
+AssertTrue(Condition := fb.stStatus.bPositionKnown AND (fb.stStatus.fPosition = 0.0), Message := 'Closed reference before curve test');
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.SetPosition;
+cmd.fPosition := 50.0;
+fb(stCommand := cmd);
+cmd.bExecute := FALSE;
+FOR i := 1 TO 25 DO fb(stCommand := cmd); END_FOR
+AssertTrue(Condition := (fb.stStatus.fPosition > 40.0) AND (fb.stStatus.fPosition < 45.0), Message := 'Opening uses nonlinear 300ms midpoint, not linear full time');
+FOR i := 1 TO 10 DO fb(stCommand := cmd); END_FOR
+AssertTrue(Condition := ABS(fb.stStatus.fPosition - 50.0) < 0.1, Message := 'Opening curve reaches measured midpoint');
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stCommand := cmd);
+cmd.bExecute := FALSE;
+FOR i := 1 TO 100 DO fb(stCommand := cmd); END_FOR
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.SetPosition;
+cmd.fPosition := 50.0;
+fb(stCommand := cmd);
+cmd.bExecute := FALSE;
+FOR i := 1 TO 60 DO fb(stCommand := cmd); END_FOR
+AssertTrue(Condition := fb.stStatus.fPosition > 50.0, Message := 'Closing uses independent 700ms midpoint');
+FOR i := 1 TO 30 DO fb(stCommand := cmd); END_FOR
+AssertTrue(Condition := ABS(fb.stStatus.fPosition - 50.0) < 0.1, Message := 'Closing curve reaches measured midpoint');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="ChangedConfigStops" Id="{A5F1BD29-A077-4939-B341-4A04C360C415}">
+      <Declaration><![CDATA[METHOD PRIVATE ChangedConfigStops
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter config change cancels motion and invalidates estimate');
+IF TcUnit.IS_TEST_FINISHED('Shutter config change cancels motion and invalidates estimate') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, tCycleTime := T#10MS);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stCommand := cmd);
+cmd.bExecute := FALSE;
+cfg.tOpenTime := T#2S;
+fb(stConfig := cfg, stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'New model stops existing movement');
+AssertFalse(Condition := fb.stStatus.bPositionKnown, Message := 'New model requires a new reference');
+cfg.tOpenTime := T#0MS;
+fb(stConfig := cfg);
+AssertTrue(Condition := fb.stStatus.bFault, Message := 'Invalid calibration exposes fault');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="StopWinsLocalStart" Id="{A5F1BD29-A077-4939-B341-4A04C360C416}">
+      <Declaration><![CDATA[METHOD PRIVATE StopWinsLocalStart
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter STOP defeats same scan local start');
+IF TcUnit.IS_TEST_FINISHED('Shutter STOP defeats same scan local start') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, bHasButtons := TRUE, tCycleTime := T#10MS);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Stop;
+fb(stCommand := cmd, bButtonUp := TRUE);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'STOP has priority over local start');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="RestartClearsMotion" Id="{A5F1BD29-A077-4939-B341-4A04C360C417}">
+      <Declaration><![CDATA[METHOD PRIVATE RestartClearsMotion
+VAR
+    fb : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter task restart clears preserved motion and ignores startup held input');
+IF TcUnit.IS_TEST_FINISHED('Shutter task restart clears preserved motion and ignores startup held input') THEN RETURN; END_IF
+cfg := Config();
+fb(stConfig := cfg, bEnabled := TRUE, bHasButtons := TRUE, tCycleTime := T#10MS);
+cmd.bExecute := TRUE;
+cmd.eAction := E_ShutterAction.Open;
+fb(stCommand := cmd);
+AssertTrue(Condition := fb.bUpRelay, Message := 'Movement exists before task restart');
+fb(bReset := TRUE, bButtonUp := TRUE);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'FirstCycle deenergizes preserved outputs');
+AssertFalse(Condition := fb.stStatus.bPositionKnown, Message := 'FirstCycle invalidates reference');
+cmd.bExecute := FALSE;
+fb(bReset := FALSE, stCommand := cmd);
+AssertFalse(Condition := fb.bUpRelay OR fb.bDownRelay, Message := 'No resume after reset with held startup button');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

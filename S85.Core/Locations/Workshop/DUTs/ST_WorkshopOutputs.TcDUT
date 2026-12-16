@@ -4,6 +4,10 @@
     <Declaration><![CDATA[TYPE ST_WorkshopOutputs :
 STRUCT
     bLightRelay : BOOL;
+    stShutterStatus : ST_ShutterStatus;
+    bShutterUpRelay : BOOL;
+    bShutterDownRelay : BOOL;
+    bShutterConfigValid : BOOL;
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

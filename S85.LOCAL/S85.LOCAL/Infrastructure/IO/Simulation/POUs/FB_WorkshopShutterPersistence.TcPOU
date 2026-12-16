@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_WorkshopShutterPersistence" Id="{82e17451-3b05-4d3e-9113-baa0da156f2e}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_WorkshopShutterPersistence
+VAR_INPUT
+    stCurrentConfig : ST_ShutterConfig;
+    stCalibration : ST_ShutterCalibrationCommand;
+    bSaveRequest : BOOL;
+    bOutputsSafeToPersist : BOOL;
+END_VAR
+VAR_OUTPUT
+    stConfig : ST_ShutterConfig;
+    bBusy : BOOL;
+    bError : BOOL;
+    nError : UDINT;
+    bSaved : BOOL;
+    bCandidateValid : BOOL;
+END_VAR
+VAR
+    stCandidate : ST_ShutterConfig;
+    stNoCommand : ST_ShutterCommand;
+    fbValidator : FB_Shutter;
+    fbWrite : FB_WritePersistentData;
+    bSavePrev : BOOL;
+    bWriteStart : BOOL;
+    bBusyPrev : BOOL;
+    bWasBusy : BOOL;
+    bRejected : BOOL;
+    nRejectedError : UDINT;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[stConfig := stCurrentConfig;
+stCandidate := stCurrentConfig;
+IF stCandidate.tMaxRunTime = T#0MS THEN stCandidate.tMaxRunTime := T#130S; END_IF
+IF stCandidate.tReverseDelay = T#0MS THEN stCandidate.tReverseDelay := T#500MS; END_IF
+IF stCandidate.tEndMargin = T#0MS THEN stCandidate.tEndMargin := T#1S; END_IF
+IF stCalibration.bExecute THEN
+    IF stCalibration.tOpenTime > T#0MS THEN stCandidate.tOpenTime := stCalibration.tOpenTime; END_IF
+    IF stCalibration.tCloseTime > T#0MS THEN stCandidate.tCloseTime := stCalibration.tCloseTime; END_IF
+    stCandidate.bCalibrated := (stCandidate.tOpenTime > T#0MS) AND (stCandidate.tCloseTime > T#0MS);
+END_IF
+IF stCandidate.tOpenTime + stCandidate.tEndMargin > stCandidate.tMaxRunTime THEN stCandidate.tMaxRunTime := stCandidate.tOpenTime + stCandidate.tEndMargin; END_IF
+IF stCandidate.tCloseTime + stCandidate.tEndMargin > stCandidate.tMaxRunTime THEN stCandidate.tMaxRunTime := stCandidate.tCloseTime + stCandidate.tEndMargin; END_IF
+stNoCommand.bExecute := FALSE;
+fbValidator(stConfig := stCandidate, stCommand := stNoCommand, bButtonUp := FALSE, bButtonDown := FALSE, bHasButtons := FALSE, bEnabled := FALSE, tCycleTime := T#10MS);
+bCandidateValid := fbValidator.ValidateConfig();
+bWasBusy := fbWrite.BUSY;
+bRejected := bSaveRequest AND NOT bSavePrev;
+bWriteStart := bSaveRequest AND NOT bSavePrev AND NOT bWasBusy AND bOutputsSafeToPersist AND bCandidateValid;
+bSavePrev := bSaveRequest;
+nRejectedError := 0;
+IF bRejected AND NOT bCandidateValid THEN
+    nRejectedError := 1;
+ELSIF bRejected AND bWasBusy THEN
+    nRejectedError := 2;
+ELSIF bRejected AND NOT bOutputsSafeToPersist THEN
+    nRejectedError := 3;
+END_IF
+IF bWriteStart THEN
+    GVL_WorkshopShutterPersistence.stWorkshopShutterConfig := stCandidate;
+    GVL_WorkshopShutterPersistence.nWorkshopShutterSchema := 1;
+    stConfig := stCandidate;
+END_IF
+fbWrite(NETID := '', PORT := 851, START := bWriteStart, MODE := SPDM_2PASS);
+bBusy := fbWrite.BUSY;
+bSaved := (bBusyPrev OR bWriteStart) AND NOT bBusy AND NOT fbWrite.ERR;
+bBusyPrev := bBusy;
+bError := fbWrite.ERR OR (nRejectedError <> 0);
+nError := fbWrite.ERRID;
+IF nRejectedError <> 0 THEN nError := nRejectedError; END_IF
+// A failed disk write leaves the accepted RAM configuration active but unconfirmed.
+// The caller must report failure; this is not a successful durable save.
+]]></ST></Implementation>
+  </POU>
+</TcPlcObject>

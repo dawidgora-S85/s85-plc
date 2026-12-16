@@ -5,6 +5,14 @@
 VAR_INPUT
     stInputs : ST_WorkshopInputs;
     stCommand : ST_LightCommand;
+    stShutterConfig : ST_ShutterConfig;
+    stShutterCommand : ST_ShutterCommand;
+    bShutterEnabled : BOOL := FALSE;
+    tShutterCycleTime : TIME := T#10MS;
+    bShutterReset : BOOL := FALSE;
+    bAllowTimedService : BOOL := FALSE;
+    bServiceTransportReady : BOOL := FALSE;
+    nServiceNowMs : ULINT;
 END_VAR
 
 VAR_OUTPUT
@@ -23,6 +31,7 @@ END_VAR
 
 VAR
     fbWorkshop : FB_ButtonLight;
+    fbShutter : FB_Shutter;
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[fbWorkshop(
@@ -31,6 +40,24 @@ END_VAR]]></Declaration>
     bSetValid := stCommand.bValid AND (stCommand.sLocationId = cLocationId) AND (stCommand.sLightId = cMainLightId),
     bTargetOn := stCommand.bTargetOn,
     bLightRelay => stOutputs.bLightRelay
+);
+
+fbShutter(
+    stConfig := stShutterConfig,
+    stCommand := stShutterCommand,
+    bButtonUp := stInputs.bButtonUp,
+    bButtonDown := stInputs.bButtonDown,
+    bHasButtons := stInputs.bHasShutterButtons,
+    bEnabled := bShutterEnabled,
+    bReset := bShutterReset,
+    tCycleTime := tShutterCycleTime,
+    bAllowTimedService := bAllowTimedService,
+    bServiceTransportReady := bServiceTransportReady,
+    nServiceNowMs := nServiceNowMs,
+    stStatus => stOutputs.stShutterStatus,
+    bUpRelay => stOutputs.bShutterUpRelay,
+    bDownRelay => stOutputs.bShutterDownRelay,
+    bConfigValid => stOutputs.bShutterConfigValid
 );
 
 stLight.sLocationId := cLocationId;

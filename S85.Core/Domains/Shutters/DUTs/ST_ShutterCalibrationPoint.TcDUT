@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_ShutterCalibrationPoint" Id="{fc071f95-733a-45e8-8731-6b9fc3526d14}">
+    <Declaration><![CDATA[TYPE ST_ShutterCalibrationPoint :
+STRUCT
+    fPosition : LREAL; // Actual opening percent. Open points ascend, close points descend.
+    tElapsed : TIME; // Elapsed from the starting endpoint of this direction; always ascending.
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

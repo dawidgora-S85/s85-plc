@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_ShutterTimedService" Id="{4BFF20E9-DA2F-44A3-AD97-C3A7F12AB536}" SpecialFunc="None">
+    <Declaration><![CDATA[// Candidate outputs only. FB_Shutter remains the single output arbiter.
+FUNCTION_BLOCK FB_ShutterTimedService
+VAR_INPUT
+    stCommand : ST_ShutterCommand;
+    bAllowed : BOOL;
+    bCanStart : BOOL;
+    bStop : BOOL;
+    bReset : BOOL;
+    nNowMs : ULINT;
+    bHadDirection : BOOL;
+    bRestartInhibit : BOOL;
+    bLastOpening : BOOL;
+    nLastPoweredAtMs : ULINT;
+    tReverseDelay : TIME := T#500MS;
+END_VAR
+VAR_OUTPUT
+    bActive : BOOL;
+    bUpRelay : BOOL;
+    bDownRelay : BOOL;
+    tElapsed : TIME;
+    tRemaining : TIME;
+    tLastElapsed : TIME;
+    sFinishReason : STRING(24);
+END_VAR
+VAR
+    bOpening : BOOL;
+    bStarted : BOOL;
+    bTimedRequest : BOOL;
+    bWasActive : BOOL;
+    nStartedAtMs : ULINT;
+    nPreviousNowMs : ULINT;
+    nDurationMs : ULINT;
+    nElapsedMs : ULINT;
+    nMaximumMs : ULINT;
+    nStartDeadlineMs : ULINT;
+    bClockAdvancing : BOOL;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[bUpRelay := FALSE;
+bDownRelay := FALSE;
+bWasActive := bActive;
+bClockAdvancing := nNowMs > nPreviousNowMs;
+bTimedRequest := stCommand.bExecute AND ((stCommand.eAction = E_ShutterAction.TimedUp)
+    OR (stCommand.eAction = E_ShutterAction.TimedDown));
+IF bReset THEN
+    bActive := FALSE;
+    bStarted := FALSE;
+    tElapsed := T#0MS;
+    tRemaining := T#0MS;
+    tLastElapsed := T#0MS;
+    sFinishReason := 'restart';
+    nPreviousNowMs := nNowMs;
+    RETURN;
+END_IF
+IF bActive THEN
+    IF nNowMs <= nPreviousNowMs THEN
+        Finish(sReason := 'clock_reset');
+        nPreviousNowMs := nNowMs;
+        RETURN;
+    END_IF
+    IF bStarted THEN
+        nElapsedMs := MIN(ULINT#300000, nNowMs - nStartedAtMs);
+        tElapsed := ULINT_TO_TIME(nElapsedMs);
+        IF nElapsedMs >= nDurationMs THEN tRemaining := T#0MS;
+        ELSE tRemaining := ULINT_TO_TIME(nDurationMs - nElapsedMs); END_IF
+        IF nElapsedMs >= nDurationMs THEN Finish(sReason := 'duration'); END_IF
+    END_IF
+END_IF
+nPreviousNowMs := nNowMs;
+IF bStop THEN
+    IF bActive THEN Finish(sReason := 'stop'); END_IF
+    RETURN;
+END_IF
+IF NOT bAllowed THEN
+    IF bActive THEN Finish(sReason := 'disabled_or_offline'); END_IF
+    RETURN;
+END_IF
+IF bTimedRequest AND NOT bWasActive AND bCanStart AND bClockAdvancing THEN
+    // Busy commands are rejected, never queued and never extend the current deadline.
+    IF stCommand.bServiceMeasurement THEN nMaximumMs := 60000; ELSE nMaximumMs := 3000; END_IF
+    nDurationMs := TIME_TO_ULINT(stCommand.tDuration);
+    IF stCommand.nStartDeadlineMs < nNowMs THEN sFinishReason := 'invalid_request'; RETURN; END_IF
+    IF (nDurationMs < 100) OR (nDurationMs > nMaximumMs)
+        OR (stCommand.nStartDeadlineMs - nNowMs > 2000)
+        OR (tReverseDelay < T#50MS) OR (tReverseDelay > T#10S) THEN
+        sFinishReason := 'invalid_request';
+        RETURN;
+    END_IF
+    bOpening := stCommand.eAction = E_ShutterAction.TimedUp;
+    bActive := TRUE;
+    bStarted := FALSE;
+    nStartDeadlineMs := stCommand.nStartDeadlineMs;
+    tElapsed := T#0MS;
+    tRemaining := stCommand.tDuration;
+    sFinishReason := '';
+END_IF
+IF NOT bActive THEN RETURN; END_IF
+IF NOT bStarted THEN
+    IF nNowMs > nStartDeadlineMs THEN Finish(sReason := 'expired_before_start'); RETURN; END_IF
+    IF bRestartInhibit OR (bHadDirection AND (bLastOpening <> bOpening)) THEN
+        IF (nNowMs < nLastPoweredAtMs) OR (nNowMs - nLastPoweredAtMs < TIME_TO_ULINT(tReverseDelay)) THEN RETURN; END_IF
+    END_IF
+    bStarted := TRUE;
+    nStartedAtMs := nNowMs;
+END_IF
+bUpRelay := bOpening;
+bDownRelay := NOT bOpening;]]></ST></Implementation>
+    <Method Name="Finish" Id="{4BFF20E9-DA2F-44A3-AD97-C3A7F12AB537}">
+      <Declaration><![CDATA[METHOD PRIVATE Finish
+VAR_INPUT
+    sReason : STRING(24);
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[bActive := FALSE;
+bStarted := FALSE;
+bUpRelay := FALSE;
+bDownRelay := FALSE;
+tLastElapsed := tElapsed;
+tRemaining := T#0MS;
+sFinishReason := sReason;]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

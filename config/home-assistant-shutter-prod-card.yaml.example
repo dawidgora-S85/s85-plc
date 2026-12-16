@@ -1,0 +1,35 @@
+# Lovelace dashboard snippet. Paste the card into a manual card editor.
+type: vertical-stack
+cards:
+  - type: entities
+    title: PROD - Roleta warsztat
+    entities:
+      - entity: input_select.shutter_service_prod_target
+        name: Roleta
+      - entity: input_select.shutter_service_prod_direction
+        name: Kierunek
+      - entity: input_number.shutter_service_prod_duration
+        name: Czas ruchu (s)
+  - type: markdown
+    content: >-
+      PROD jest nieaktywne do zakończenia uruchomienia i sprawdzenia zabezpieczeń. Brak sterowania PROD.
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: START (NIEAKTYWNE)
+        icon: mdi:play
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+      - type: button
+        name: STOP (NIEAKTYWNE)
+        icon: mdi:stop
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none

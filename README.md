@@ -8,4 +8,5 @@ Core contains shared, environment-independent home logic. LOCAL provides simulat
 - [Workshop setup and checks](docs/workshop-light.md): Workshop, Entryway and Hall wiring, LOCAL tests and commissioning.
 - [Adding a light](docs/adding-light.md): Core configuration and LOCAL and PROD adapters.
 - [MQTT light integration](docs/mqtt-light.md): broker configuration, topics and commissioning.
+- [Sterowanie roletami](docs/shutters.md): ustalenia, kalibracja i pilotaż w warsztacie.
 - [Agent guidance](AGENTS.md): project boundaries and verification rules.

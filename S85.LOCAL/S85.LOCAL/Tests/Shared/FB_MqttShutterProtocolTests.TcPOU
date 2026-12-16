@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_MqttShutterProtocolTests" Id="{6fb0ff63-b4d8-4ed1-8c85-a1e8055392b0}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_MqttShutterProtocolTests EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[SecondsAreStrictAndBounded();
+StopOverridesPendingMovement();
+LifecycleGateRejectsCommands();
+ResetClearsCalibration();
+DiscoveryAndUnknownPosition();]]></ST></Implementation>
+    <Method Name="SecondsAreStrictAndBounded" Id="{ee92e58b-a27f-4b99-907e-cdc1958373f3}">
+      <Declaration><![CDATA[METHOD PRIVATE SecondsAreStrictAndBounded
+VAR
+    fb : FB_MqttShutterProtocol;
+    t : TIME;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Calibration seconds accept bounded decimal values only');
+IF TcUnit.IS_TEST_FINISHED('Calibration seconds accept bounded decimal values only') THEN RETURN; END_IF
+AssertTrue(Condition := fb.ParseSeconds(sText := '1', tValue => t) AND (t = T#1S), Message := 'One second accepted');
+AssertTrue(Condition := fb.ParseSeconds(sText := '120', tValue => t) AND (t = T#120S), Message := 'Upper bound accepted');
+AssertFalse(Condition := fb.ParseSeconds(sText := '0', tValue => t), Message := 'Zero rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '121', tValue => t), Message := 'Above bound rejected');
+AssertTrue(Condition := fb.ParseSeconds(sText := '1.5', tValue => t) AND (t = T#1500MS), Message := 'Measured fractional seconds accepted');
+AssertTrue(Condition := fb.ParseSeconds(sText := '12.345', tValue => t) AND (t = T#12345MS), Message := 'Milliseconds preserved');
+AssertFalse(Condition := fb.ParseSeconds(sText := '120.001', tValue => t), Message := 'Fraction above bound rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '1.', tValue => t), Message := 'Missing fractional digits rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '.5', tValue => t), Message := 'Missing integer part rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '1.2345', tValue => t), Message := 'Excess fractional precision rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '1e1', tValue => t), Message := 'Exponent rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '+2', tValue => t), Message := 'Sign rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '2x', tValue => t), Message := 'Trailing text rejected');
+AssertFalse(Condition := fb.ParseSeconds(sText := '', tValue => t), Message := 'Empty value rejected');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="StopOverridesPendingMovement" Id="{ba7bab7c-65fb-4b42-8108-3b4cf3c35166}">
+      <Declaration><![CDATA[METHOD PRIVATE StopOverridesPendingMovement
+VAR
+    fb : FB_MqttShutterProtocol;
+    command : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('STOP replaces pending movement command');
+IF TcUnit.IS_TEST_FINISHED('STOP replaces pending movement command') THEN RETURN; END_IF
+fb.Configure(bTest := FALSE);
+fb.Receive(sTopic := fb.GetCommandTopic(), sPayload := 'OPEN', bEnabled := TRUE, bCanReceive := TRUE);
+fb.Receive(sTopic := fb.GetCommandTopic(), sPayload := 'STOP', bEnabled := TRUE, bCanReceive := TRUE);
+fb.Receive(sTopic := fb.GetPositionTopic(), sPayload := '50', bEnabled := TRUE, bCanReceive := TRUE);
+command := fb.PopCommand();
+AssertTrue(Condition := command.bExecute AND (command.eAction = E_ShutterAction.Stop), Message := 'STOP is delivered before queued movement');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="LifecycleGateRejectsCommands" Id="{f7eabaf0-94c9-4308-87c8-3988380741a3}">
+      <Declaration><![CDATA[METHOD PRIVATE LifecycleGateRejectsCommands
+VAR
+    fb : FB_MqttShutterProtocol;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Commands are rejected while lifecycle is not ready');
+IF TcUnit.IS_TEST_FINISHED('Commands are rejected while lifecycle is not ready') THEN RETURN; END_IF
+fb.Configure(bTest := TRUE);
+AssertFalse(Condition := fb.Receive(sTopic := fb.GetCommandTopic(), sPayload := 'OPEN', bEnabled := TRUE, bCanReceive := FALSE), Message := 'Command rejected behind lifecycle fence');
+AssertFalse(Condition := fb.Receive(sTopic := fb.GetCommandTopic(), sPayload := 'OPEN', bEnabled := FALSE, bCanReceive := TRUE), Message := 'Disabled shutter rejects command');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="ResetClearsCalibration" Id="{599F6240-89A0-4576-870C-AF8DF6358575}">
+      <Declaration><![CDATA[METHOD PRIVATE ResetClearsCalibration
+VAR
+    fb : FB_MqttShutterProtocol;
+    cmd : ST_ShutterCommand;
+    calibration : ST_ShutterCalibrationCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter reset clears pending motion and staged calibration');
+IF TcUnit.IS_TEST_FINISHED('Shutter reset clears pending motion and staged calibration') THEN RETURN; END_IF
+fb.Configure(bTest := TRUE);
+fb.Receive(sTopic := fb.GetCommandTopic(), sPayload := 'OPEN', bEnabled := TRUE, bCanReceive := TRUE);
+fb.Receive(sTopic := fb.GetOpenTimeTopic(), sPayload := '12.345', bEnabled := TRUE, bCanReceive := TRUE);
+fb.Receive(sTopic := fb.GetCloseTimeTopic(), sPayload := '10.5', bEnabled := TRUE, bCanReceive := TRUE);
+fb.Reset();
+cmd := fb.PopCommand();
+AssertFalse(Condition := cmd.bExecute, Message := 'Fenced movement is discarded');
+AssertFalse(Condition := fb.Receive(sTopic := fb.GetSaveTopic(), sPayload := 'PRESS', bEnabled := TRUE, bCanReceive := TRUE), Message := 'Old staged calibration is discarded');
+fb.Receive(sTopic := fb.GetOpenTimeTopic(), sPayload := '12.345', bEnabled := TRUE, bCanReceive := TRUE);
+fb.Receive(sTopic := fb.GetCloseTimeTopic(), sPayload := '10.5', bEnabled := TRUE, bCanReceive := TRUE);
+AssertTrue(Condition := fb.Receive(sTopic := fb.GetSaveTopic(), sPayload := 'PRESS', bEnabled := TRUE, bCanReceive := TRUE), Message := 'Explicit save accepts current staged times');
+calibration := fb.PopCalibration();
+AssertTrue(Condition := calibration.bExecute AND (calibration.tOpenTime = T#12345MS) AND (calibration.tCloseTime = T#10500MS), Message := 'Calibration save preserves both measured times');
+calibration := fb.PopCalibration();
+AssertFalse(Condition := calibration.bExecute, Message := 'Save is a one-shot event');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="DiscoveryAndUnknownPosition" Id="{599F6240-89A0-4576-870C-AF8DF6358576}">
+      <Declaration><![CDATA[METHOD PRIVATE DiscoveryAndUnknownPosition
+VAR
+    fb : FB_MqttShutterProtocol;
+    snapshot : ST_MqttShutterSnapshot;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter discovery separates light namespace and unknown position');
+IF TcUnit.IS_TEST_FINISHED('Shutter discovery separates light namespace and unknown position') THEN RETURN; END_IF
+fb.Configure(bTest := TRUE);
+AssertTrue(Condition := fb.BuildDiscovery(nIndex := 1, bPositionKnown := FALSE), Message := 'Cover discovery builds');
+AssertTrue(Condition := LEFT(fb.sTopic, 20) = 'homeassistant/cover/', Message := 'Cover cannot be tombstoned by light device namespace');
+AssertTrue(Condition := fb.BuildDiscovery(nIndex := 4, bPositionKnown := FALSE), Message := 'Calibration save button builds');
+AssertTrue(Condition := LEFT(fb.sTopic, 21) = 'homeassistant/button/', Message := 'Button uses isolated component namespace');
+snapshot.bEnabled := TRUE;
+snapshot.bPositionKnown := FALSE;
+snapshot.sMotion := 'stopped';
+AssertTrue(Condition := fb.BuildState(stSnapshot := snapshot), Message := 'Unknown snapshot builds');
+AssertTrue(Condition := FIND(fb.sPayload, '"position":null') > 0, Message := 'Unknown is never a fabricated numeric position');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

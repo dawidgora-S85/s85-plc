@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_ShutterConfig" Id="{0ad4a08c-574f-4237-9e04-2f1e7a65cd4e}">
+    <Declaration><![CDATA[TYPE ST_ShutterConfig :
+STRUCT
+    tOpenTime : TIME;
+    tCloseTime : TIME;
+    tReverseDelay : TIME;
+    tMaxRunTime : TIME;
+    tEndMargin : TIME;
+    bCalibrated : BOOL;
+    bUseOpenCalibration : BOOL;
+    bUseCloseCalibration : BOOL;
+    nOpenPointCount : USINT;
+    nClosePointCount : USINT;
+    aOpenPoints : ARRAY[1..5] OF ST_ShutterCalibrationPoint;
+    aClosePoints : ARRAY[1..5] OF ST_ShutterCalibrationPoint;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

@@ -1,0 +1,6 @@
+title: Narzędzia serwisowe
+views:
+  - title: Narzędzia
+    path: tools
+    cards:
+      - !include s85-shutter-tools-card.yaml

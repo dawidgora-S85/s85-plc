@@ -1,0 +1,160 @@
+# Home Assistant package for the single virtual pilot shutter in the workshop.
+# Enable packages in configuration.yaml, for example:
+# homeassistant:
+#   packages: !include_dir_named packages
+# Copy this file into that packages directory. No add-ons or custom cards are
+# required. The companion dashboard snippet is in
+# home-assistant-shutter-service-card.yaml.example.
+input_select:
+  shutter_service_target:
+    name: Roleta LOCAL
+    options:
+      - "Warsztat - roleta"
+    icon: mdi:window-shutter
+  shutter_service_direction:
+    name: Kierunek
+    options:
+      - Góra
+      - Dół
+    icon: mdi:swap-vertical
+  # PROD helpers are an isolated, inactive form. No PROD command script exists.
+  shutter_service_prod_target:
+    name: Roleta PROD
+    options:
+      - "Warsztat - roleta (nieuruchomiona)"
+    icon: mdi:window-shutter
+  shutter_service_prod_direction:
+    name: Kierunek PROD
+    options:
+      - Góra
+      - Dół
+    icon: mdi:swap-vertical
+
+input_number:
+  shutter_service_duration:
+    name: Czas ruchu
+    min: 0.1
+    max: 60
+    step: 0.1
+    mode: box
+    initial: 0.5
+    unit_of_measurement: s
+  shutter_service_prod_duration:
+    name: Czas ruchu PROD
+    min: 0.1
+    max: 60
+    step: 0.1
+    mode: box
+    initial: 0.5
+    unit_of_measurement: s
+
+mqtt:
+  sensor:
+    - name: "Roleta warsztat - stan usługi"
+      default_entity_id: sensor.roleta_warsztat_stan_uslugi
+      unique_id: shutter_service_workshop_state
+      state_topic: "s85/test/locations/H.01-09/shutters/main/state"
+      expire_after: 5
+      value_template: "{{ value_json.service_clock_ms }}"
+      json_attributes_topic: "s85/test/locations/H.01-09/shutters/main/state"
+      json_attributes_template: >-
+        {{ {'service_session': value_json.service_session,
+            'service_next_sequence': value_json.service_next_sequence,
+            'service_clock_ms': value_json.service_clock_ms,
+            'service_active': value_json.service_active,
+            'service_enabled': value_json.service_enabled,
+            'service_remaining_ms': value_json.service_remaining_ms,
+            'simulation_position': value_json.simulation_position | default(none),
+            'service_elapsed_ms': value_json.service_elapsed_ms | default(none),
+            'service_last_elapsed_ms': value_json.service_last_elapsed_ms | default(none),
+            'service_finish_reason': value_json.service_finish_reason | default(none)} | tojson }}
+      availability_topic: "s85/test/availability"
+      payload_available: "online"
+      payload_not_available: "offline"
+
+template:
+  - binary_sensor:
+      - name: "Roleta warsztat - zajęta"
+        unique_id: shutter_service_workshop_busy
+        default_entity_id: binary_sensor.roleta_warsztat_zajeta
+        state: >-
+          {{ is_state_attr('sensor.roleta_warsztat_stan_uslugi', 'service_active', true) }}
+      - name: "Roleta warsztat - można uruchomić"
+        unique_id: shutter_service_workshop_can_start
+        default_entity_id: binary_sensor.roleta_warsztat_mozna_uruchomic
+        state: >-
+          {{ is_state('input_select.shutter_service_target', 'Warsztat - roleta')
+             and states('sensor.roleta_warsztat_stan_uslugi') not in ['unknown', 'unavailable']
+             and is_state_attr('sensor.roleta_warsztat_stan_uslugi', 'service_active', false)
+             and is_state_attr('sensor.roleta_warsztat_stan_uslugi', 'service_enabled', true) }}
+
+script:
+  shutter_service_start:
+    alias: Roleta - START
+    mode: single
+    sequence:
+      - variables:
+          target: "{{ states('input_select.shutter_service_target') }}"
+          direction_label: "{{ states('input_select.shutter_service_direction') }}"
+          duration_seconds: "{{ states('input_number.shutter_service_duration') | float(0) }}"
+          state_entity: sensor.roleta_warsztat_stan_uslugi
+          snapshot: >-
+            {% set current = states[state_entity] %}
+            {{ {'state': current.state,
+                'attributes': dict(current.attributes),
+                'received_at': as_timestamp(current.last_updated)}
+               if current is not none else
+               {'state': 'unavailable', 'attributes': {}, 'received_at': 0} }}
+          mode: "{{ 'jog' if (duration_seconds | float(0)) <= 3 else 'measure' }}"
+          direction: "{{ 'up' if direction_label == 'Góra' else 'down' if direction_label == 'Dół' else 'invalid' }}"
+          duration_ms: "{{ (duration_seconds * 1000) | int }}"
+          service_topic: "s85/test/locations/H.01-09/shutters/main/service"
+      - variables:
+          service_session: "{{ snapshot.attributes.service_session | default('') }}"
+          next_sequence: "{{ snapshot.attributes.service_next_sequence | default(none) }}"
+          service_clock_ms: "{{ snapshot.attributes.service_clock_ms | default(none) }}"
+          service_active: "{{ snapshot.attributes.service_active | default(none) }}"
+          service_enabled: "{{ snapshot.attributes.service_enabled | default(none) }}"
+          deadline_ms: "{{ (service_clock_ms | int(0)) + 2000 }}"
+          fresh: "{{ snapshot.state not in ['unknown', 'unavailable'] and 0 <= as_timestamp(now()) - snapshot.received_at <= 1.5 }}"
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ target == 'Warsztat - roleta' and fresh
+                     and service_active is sameas false
+                     and service_enabled is sameas true
+                     and (service_session | string) is match('^[1-9][0-9]{0,19}$')
+                     and (service_session | int(0)) <= 18446744073709551615
+                     and next_sequence is number
+                     and 1 <= (next_sequence | int) <= 4294967294
+                     and service_clock_ms is number and (service_clock_ms | int) >= 0
+                     and direction in ['up', 'down'] and mode in ['jog', 'measure']
+                     and 100 <= duration_ms <= (3000 if mode == 'jog' else 60000) }}
+            sequence:
+              - service: mqtt.publish
+                data:
+                  topic: "{{ service_topic }}"
+                  payload: >-
+                    {{ service_session }}|{{ next_sequence | int }}|{{ mode }}|{{ direction }}|{{ duration_ms }}|{{ deadline_ms }}
+                  qos: 1
+                  retain: false
+        default:
+          - service: persistent_notification.create
+            data:
+              notification_id: shutter_service_start_rejected
+              title: START odrzucony
+              message: >-
+                Sprawdź dostępność i świeżość stanu PLC, service_enabled,
+                zajętość, kierunek oraz czas ruchu (0,1-60 s).
+
+  shutter_service_stop:
+    alias: Roleta - STOP
+    mode: single
+    sequence:
+      - service: mqtt.publish
+        data:
+          topic: "s85/test/locations/H.01-09/shutters/main"
+          payload: "STOP"
+          qos: 1
+          retain: false

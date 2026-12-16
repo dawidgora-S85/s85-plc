@@ -4,6 +4,9 @@
     <Declaration><![CDATA[FUNCTION_BLOCK FB_SimulationInputs
 VAR_INPUT
     bWorkshopButton : BOOL;
+    bWorkshopShutterUpButton : BOOL;
+    bWorkshopShutterDownButton : BOOL;
+    bWorkshopHasShutterButtons : BOOL := TRUE;
     bEntrywayLowerButton : BOOL;
     bEntrywayUpperButton : BOOL;
     bHallUpperButton : BOOL;
@@ -34,6 +37,9 @@ VAR
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[stInputs.Workshop.bButton := bWorkshopButton;
+stInputs.Workshop.bButtonUp := bWorkshopShutterUpButton;
+stInputs.Workshop.bButtonDown := bWorkshopShutterDownButton;
+stInputs.Workshop.bHasShutterButtons := bWorkshopHasShutterButtons;
 stInputs.Entryway.bLowerButton := bEntrywayLowerButton;
 stInputs.Entryway.bUpperButton := bEntrywayUpperButton;
 stInputs.Hall.bUpperButton := bHallUpperButton;

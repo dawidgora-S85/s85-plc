@@ -6,6 +6,14 @@
 VAR_INPUT
 	stInputs : ST_HomeInputs;
     stCommand : ST_LightCommand;
+    stShutterConfig : ST_ShutterConfig;
+    stShutterCommand : ST_ShutterCommand;
+    bShutterEnabled : BOOL := FALSE;
+    tShutterCycleTime : TIME := T#10MS;
+    bShutterReset : BOOL := FALSE;
+    bAllowTimedShutterService : BOOL := FALSE;
+    bShutterServiceTransportReady : BOOL := FALSE;
+    nShutterServiceNowMs : ULINT;
 END_VAR
 
 VAR_OUTPUT
@@ -29,6 +37,14 @@ END_VAR
       <ST><![CDATA[fbWorkshop(
     stInputs := stInputs.Workshop,
     stCommand := stCommand,
+    stShutterConfig := stShutterConfig,
+    stShutterCommand := stShutterCommand,
+    bShutterEnabled := bShutterEnabled,
+    tShutterCycleTime := tShutterCycleTime,
+    bShutterReset := bShutterReset,
+    bAllowTimedService := bAllowTimedShutterService,
+    bServiceTransportReady := bShutterServiceTransportReady,
+    nServiceNowMs := nShutterServiceNowMs,
     stOutputs => stOutputs.Workshop
 );
 

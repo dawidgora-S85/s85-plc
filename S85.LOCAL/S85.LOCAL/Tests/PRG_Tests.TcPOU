@@ -15,6 +15,10 @@ VAR
     fbMqttIntegrationQueueTests : FB_MqttIntegrationQueueTests;
     fbMqttDiscoveryTests : FB_MqttDiscoveryTests;
     fbStaircaseTests : FB_StaircaseTests;
+    fbShutterTests : FB_ShutterTests;
+    fbWorkshopShutterTests : FB_WorkshopShutterTests;
+    fbMqttShutterProtocolTests : FB_MqttShutterProtocolTests;
+    fbShutterServiceTests : FB_ShutterServiceTests;
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[TcUnit.RUN();]]></ST>

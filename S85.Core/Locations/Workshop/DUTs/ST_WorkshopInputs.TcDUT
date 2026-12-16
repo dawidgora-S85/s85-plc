@@ -4,6 +4,9 @@
     <Declaration><![CDATA[TYPE ST_WorkshopInputs :
 STRUCT
     bButton : BOOL;
+    bButtonUp : BOOL;
+    bButtonDown : BOOL;
+    bHasShutterButtons : BOOL := TRUE;
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_WorkshopShutterTests" Id="{56c3b9b1-bb37-45d0-ab17-25277dad0e0e}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_WorkshopShutterTests EXTENDS TcUnit.FB_TestSuite
+VAR
+    fbHome : FB_Home;
+    stInputs : ST_HomeInputs;
+    stLightCommand : ST_LightCommand;
+    stShutterCommand : ST_ShutterCommand;
+    stShutterConfig : ST_ShutterConfig;
+    stOutputs : ST_HomeOutputs;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[DisabledByDefaultAndUncalibratedConfigIsSafe();
+ButtonsReachHomeAndPlant();
+RejectedSaveDoesNotApply();]]></ST>
+    </Implementation>
+    <Method Name="DisabledByDefaultAndUncalibratedConfigIsSafe" Id="{37c39355-2c0c-46c9-b2e1-4f3aedca66d4}">
+      <Declaration><![CDATA[METHOD PRIVATE DisabledByDefaultAndUncalibratedConfigIsSafe
+VAR
+    nCycle : INT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('Workshop shutter is optional and disabled by default');
+IF TcUnit.IS_TEST_FINISHED('Workshop shutter is optional and disabled by default') THEN RETURN; END_IF
+stShutterCommand.bExecute := FALSE;
+stShutterConfig.bCalibrated := FALSE;
+FOR nCycle := 1 TO 4 DO
+    fbHome(
+        stInputs := stInputs,
+        stCommand := stLightCommand,
+        stShutterConfig := stShutterConfig,
+        stShutterCommand := stShutterCommand,
+        stOutputs => stOutputs
+    );
+END_FOR
+AssertFalse(Condition := stOutputs.Workshop.bShutterConfigValid, Message := 'Uncalibrated timing is invalid');
+AssertFalse(Condition := stOutputs.Workshop.bShutterUpRelay, Message := 'Invalid calibration cannot energize up');
+AssertFalse(Condition := stOutputs.Workshop.bShutterDownRelay, Message := 'Invalid calibration cannot energize down');
+AssertTrue(Condition := fbHome.nLightCount = 19, Message := 'Optional shutter does not alter the light catalog');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ButtonsReachHomeAndPlant" Id="{77F927AA-2FCB-43F8-88B3-7EFD78467389}">
+      <Declaration><![CDATA[METHOD PRIVATE ButtonsReachHomeAndPlant
+VAR
+    inputs : FB_SimulationInputs;
+    home : FB_Home;
+    plant : FB_ShutterPlant;
+    homeInputs : ST_HomeInputs;
+    homeOutputs : ST_HomeOutputs;
+    cfg : ST_ShutterConfig;
+    i : UINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Workshop simulated buttons reach shutter without changing light');
+IF TcUnit.IS_TEST_FINISHED('Workshop simulated buttons reach shutter without changing light') THEN RETURN; END_IF
+cfg.tOpenTime := T#1S;
+cfg.tCloseTime := T#1S;
+cfg.tReverseDelay := T#200MS;
+cfg.tEndMargin := T#100MS;
+cfg.tMaxRunTime := T#5S;
+cfg.bCalibrated := TRUE;
+inputs(bWorkshopShutterUpButton := FALSE, bWorkshopShutterDownButton := FALSE,
+    bWorkshopHasShutterButtons := TRUE, stInputs => homeInputs);
+home(stInputs := homeInputs, stShutterConfig := cfg, bShutterEnabled := TRUE,
+    tShutterCycleTime := T#10MS, stOutputs => homeOutputs);
+inputs(bWorkshopShutterUpButton := TRUE, stInputs => homeInputs);
+home(stInputs := homeInputs, stOutputs => homeOutputs);
+AssertTrue(Condition := homeOutputs.Workshop.bShutterUpRelay, Message := 'Simulation up input reaches Core output');
+AssertFalse(Condition := homeOutputs.Workshop.bLightRelay, Message := 'Shutter button never toggles light');
+plant(bUpRelay := homeOutputs.Workshop.bShutterUpRelay, bDownRelay := homeOutputs.Workshop.bShutterDownRelay,
+    tOpenTime := T#1S, tCloseTime := T#1S, tCycleTime := T#10MS);
+FOR i := 1 TO 120 DO
+    inputs(bWorkshopShutterUpButton := FALSE, stInputs => homeInputs);
+    home(stInputs := homeInputs, stOutputs => homeOutputs);
+    plant(bUpRelay := homeOutputs.Workshop.bShutterUpRelay, bDownRelay := homeOutputs.Workshop.bShutterDownRelay);
+END_FOR
+AssertTrue(Condition := homeOutputs.Workshop.stShutterStatus.bPositionKnown, Message := 'Core finishes timed reference');
+AssertTrue(Condition := plant.fPosition = 100.0, Message := 'Independent plant reached open endpoint');
+AssertFalse(Condition := plant.bIllegalDirections, Message := 'Plant never sees simultaneous directions');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="RejectedSaveDoesNotApply" Id="{77F927AA-2FCB-43F8-88B3-7EFD7846738A}">
+      <Declaration><![CDATA[METHOD PRIVATE RejectedSaveDoesNotApply
+VAR
+    store : FB_WorkshopShutterPersistence;
+    cfg : ST_ShutterConfig;
+    calibration : ST_ShutterCalibrationCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Workshop persistence rejects moving save without applying configuration');
+IF TcUnit.IS_TEST_FINISHED('Workshop persistence rejects moving save without applying configuration') THEN RETURN; END_IF
+calibration.bExecute := TRUE;
+calibration.tOpenTime := T#12S;
+calibration.tCloseTime := T#10S;
+store(stCurrentConfig := cfg, stCalibration := calibration, bSaveRequest := TRUE, bOutputsSafeToPersist := FALSE);
+AssertTrue(Condition := store.bError AND (store.nError = 3), Message := 'Moving save is explicitly rejected');
+AssertTrue(Condition := store.stConfig.tOpenTime = T#0MS, Message := 'Rejected candidate never replaces active settings');
+AssertFalse(Condition := store.bBusy OR store.bSaved, Message := 'Rejected save never requests persistent write');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

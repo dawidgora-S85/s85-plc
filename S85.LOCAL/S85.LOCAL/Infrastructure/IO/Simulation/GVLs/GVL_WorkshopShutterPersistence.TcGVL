@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <GVL Name="GVL_WorkshopShutterPersistence" Id="{7fbe286d-0c30-45d0-8389-04831c0c631e}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL PERSISTENT
+    stWorkshopShutterConfig : ST_ShutterConfig;
+    nWorkshopShutterSchema : UDINT := 1;
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

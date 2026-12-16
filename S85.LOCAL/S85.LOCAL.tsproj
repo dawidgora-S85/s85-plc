@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <TcSmProject xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.beckhoff.com/schemas/2012/07/TcSmProject" TcSmVersion="1.0" TcVersion="3.1.4026.27">
-	<Project ProjectGUID="{36534E61-F1EA-4D8B-9729-50C73BE3CD37}" TargetNetId="5.180.201.239.1.1" Target64Bit="true" ShowHideConfigurations="#x3c7">
+	<Project ProjectGUID="{36534E61-F1EA-4D8B-9729-50C73BE3CD37}" TargetNetId="199.4.42.250.1.1" Target64Bit="true" ShowHideConfigurations="#x3c7">
 		<System>
 			<Settings MaxCpus="64" NonWinCpus="63"/>
 			<Tasks>
@@ -10,8 +10,8 @@
 			</Tasks>
 		</System>
 		<Plc>
-			<Project Disabled="true" GUID="{4DD37535-526B-4D40-A398-542FE49BBBB3}" Name="S85_LOCAL" PrjFilePath="S85.LOCAL\S85_LOCAL.plcproj" TmcFilePath="S85.LOCAL\S85_LOCAL.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{13369404-5E85-B7C8-545C-A053249FDAA8}" TmcPath="S85.LOCAL\S85_LOCAL.tmc">
+			<Project GUID="{4DD37535-526B-4D40-A398-542FE49BBBB3}" Name="S85_LOCAL" PrjFilePath="S85.LOCAL\S85_LOCAL.plcproj" TmcFilePath="S85.LOCAL\S85_LOCAL.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{A292B898-73CD-D839-E113-A649A5A0E527}" TmcPath="S85.LOCAL\S85_LOCAL.tmc">
 					<Name>S85_LOCAL Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Contexts>

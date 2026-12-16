@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1">
   <POU Name="FB_MqttIntegration" Id="{2edb5703-d69e-4e5d-8d26-cf7b8459c948}" SpecialFunc="None">
     <Declaration><![CDATA[{attribute 'no_assign'}
@@ -35,6 +35,7 @@ VAR
     fbSubscribeProperties : FB_IotMqtt5SubscribeProperties;
     fbDiscoverySubscribeProperties : FB_IotMqtt5SubscribeProperties;
     fbProtocol : FB_MqttLightProtocol;
+    fbShutter : FB_MqttShutterProtocol;
     fbDiscovery : FB_MqttDiscovery;
     fbTopicMap : FB_MqttTopicMap;
     stConnect : ST_IotMqtt5Connect;
@@ -52,6 +53,7 @@ VAR
     nDiscoveryLength : UDINT;
     nPayloadScan : UDINT;
     nNextSubscription : DINT;
+    nShutterSubscription : DINT;
     nClockEpochMs : ULINT;
     nClockMs : ULINT;
     etPreviousClock : TIME;
@@ -84,6 +86,17 @@ VAR
     bDisconnectFenceAttempted : BOOL;
     bNamespaceLocked : BOOL;
     bConfiguredNamespace : BOOL;
+    bShutterActive : BOOL;
+    stShutter : ST_MqttShutterSnapshot;
+    nShutterDiscoveryIndex : UINT := 1;
+    bShutterSnapshotPending : BOOL := TRUE;
+    bShutterPublicationTurn : BOOL;
+    nShutterNextPublishMs : ULINT;
+    sLastShutterPayload : STRING(2047);
+    bShutterPositionWasKnown : BOOL;
+    sShutterPayload : STRING(127);
+    tPendingOpenTime : TIME;
+    tPendingCloseTime : TIME;
     nCatalogCount : DINT;
     nCatalogUpperBound : DINT;
     nPreviousCatalogCount : DINT;
@@ -107,6 +120,35 @@ IF CanReceiveCommand() THEN
     PopCommand := fbProtocol.Pop();
 END_IF]]></ST>
       </Implementation>
+    </Method>
+    <Method Name="ResetAfterRestart" Id="{26FE510B-4936-42AD-B461-7962075F879F}">
+      <Declaration><![CDATA[METHOD PUBLIC ResetAfterRestart]]></Declaration>
+      <Implementation><ST><![CDATA[// A PLC Stop/Start can preserve the SDK connection and its queued messages.
+// Force a new clean session before accepting any shutter event.
+fbShutter.Reset();
+HandleTransportLoss(bActualConnected := fbClient.bConnected, bForceDisconnect := TRUE);]]></ST></Implementation>
+    </Method>
+    <Method Name="SetShutterSnapshot" Id="{0A2EF804-C758-4304-9582-AF5E513D1B60}">
+      <Declaration><![CDATA[METHOD PUBLIC SetShutterSnapshot
+VAR_INPUT
+    stSnapshot : ST_MqttShutterSnapshot;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[stShutter := stSnapshot;
+fbShutter.SetServiceSnapshot(stSnapshot := stSnapshot);]]></ST></Implementation>
+    </Method>
+    <Method Name="PopShutterCommand" Id="{62540dbf-6d3d-4626-9be7-ea6d02253a70}">
+      <Declaration><![CDATA[METHOD PUBLIC PopShutterCommand : ST_ShutterCommand]]></Declaration>
+      <Implementation><ST><![CDATA[PopShutterCommand.bExecute := FALSE;
+IF bShutterActive AND CanReceiveCommand() THEN
+    PopShutterCommand := fbShutter.PopCommand();
+END_IF]]></ST></Implementation>
+    </Method>
+    <Method Name="PopShutterCalibration" Id="{1f2c5bd4-51dd-4f66-9e83-a92a36fd32bd}">
+      <Declaration><![CDATA[METHOD PUBLIC PopShutterCalibration : ST_ShutterCalibrationCommand]]></Declaration>
+      <Implementation><ST><![CDATA[PopShutterCalibration.bExecute := FALSE;
+IF bShutterActive AND CanReceiveCommand() THEN
+    PopShutterCalibration := fbShutter.PopCalibration();
+END_IF]]></ST></Implementation>
     </Method>
     <Method Name="PublishCycle" Id="{8a4f5e47-794e-44e6-90d4-c9c1220c84de}">
       <Declaration><![CDATA[METHOD PUBLIC PublishCycle
@@ -203,6 +245,11 @@ IF NOT CanPublishStateOnline() THEN
     UpdateCommandReadiness();
     RETURN;
 END_IF
+// Alternate publication opportunities so a moving shutter cannot starve lights.
+bShutterPublicationTurn := NOT bShutterPublicationTurn;
+IF bShutterPublicationTurn AND bShutterActive THEN
+    IF PublishShutterCycle(stSnapshot := stShutter) THEN RETURN; END_IF
+END_IF
 IF PlanCurrentState(aLights := aLights) THEN
     nAttemptGeneration := nLifecycleGeneration;
     bPublishAccepted := fbClient.Publish(
@@ -218,6 +265,8 @@ IF PlanCurrentState(aLights := aLights) THEN
     IF nAttemptGeneration = nLifecycleGeneration THEN ConfirmStateOutcome(bAccepted := bPublishAccepted); END_IF
     RETURN;
 END_IF
+// Startup availability is announced only after the shutter's local publication sequence.
+IF bShutterActive AND ((nShutterDiscoveryIndex <= 4) OR bShutterSnapshotPending) THEN RETURN; END_IF
 IF NOT bOnlineAccepted AND CanPublishStateOnline() THEN
     eLifecyclePhase := E_MqttLifecyclePhase.OnlineAnnouncement;
     nAttemptGeneration := nLifecycleGeneration;
@@ -238,6 +287,7 @@ END_VAR
     bCatalogReady : BOOL := TRUE;
     nLightCount : DINT := -1;
     nNowMs : ULINT := 0;
+    bShutterEnabled : BOOL := FALSE;
 END_VAR
 VAR
     nAttemptGeneration : UDINT;
@@ -256,6 +306,20 @@ IF NOT bUsernamePresent OR NOT bPasswordPresent THEN
     bConfigValid := FALSE;
 END_IF
 bConfigurationError := bConfigurationReady AND NOT bConfigValid;
+IF bShutterActive <> bShutterEnabled THEN
+    fbShutter.Reset();
+    nShutterDiscoveryIndex := 1;
+    bShutterSnapshotPending := TRUE;
+    nShutterNextPublishMs := 0;
+    sLastShutterPayload := '';
+    IF bShutterEnabled THEN
+        nShutterSubscription := 0;
+        bSubscriptionsAccepted := FALSE;
+        IF bConnected THEN FenceForDiscoveryChange(); END_IF
+    END_IF
+END_IF
+bShutterActive := bShutterEnabled;
+fbShutter.Configure(bTest := bTestNamespace);
 fbProtocol.bTestNamespace := bTestNamespace;
 fbDiscovery.bTestNamespace := bTestNamespace;
 IF NOT bNamespaceLocked OR (bConfiguredNamespace = bTestNamespace) THEN
@@ -468,10 +532,21 @@ IF bConnected AND bQueueResetComplete AND bOfflineAccepted AND bCatalogReady AND
         bSubscriptionAccepted := fbClient.Subscribe(sTopic := sTopic, eQoS := TcIotMqttQos.AtLeastOnceDelivery, pProps := fbDiscoverySubscribeProperties.pSubscribeProperties);
         IF bSubscriptionAccepted THEN
             bDiscoverySubscribed := TRUE;
-            bSubscriptionsAccepted := TRUE;
             fbDiscovery.CoverageReplayStarted();
             bCommandCoverageFence := fbDiscovery.bCoverageFault;
         END_IF
+    ELSIF bShutterActive AND ((nShutterSubscription < 5) OR (bTestNamespace AND (nShutterSubscription < 6))) THEN
+        CASE nShutterSubscription OF
+            0: sTopic := fbShutter.GetCommandTopic();
+            1: sTopic := fbShutter.GetPositionTopic();
+            2: sTopic := fbShutter.GetOpenTimeTopic();
+            3: sTopic := fbShutter.GetCloseTimeTopic();
+            4: sTopic := fbShutter.GetSaveTopic();
+            5: sTopic := fbShutter.GetServiceTopic();
+        END_CASE
+        fbSubscribeProperties.nRetainHandling := 2;
+        bSubscriptionAccepted := fbClient.Subscribe(sTopic := sTopic, eQoS := TcIotMqttQos.AtLeastOnceDelivery, pProps := fbSubscribeProperties.pSubscribeProperties);
+        IF bSubscriptionAccepted THEN nShutterSubscription := nShutterSubscription + 1; END_IF
     ELSE
         bSubscriptionsAccepted := TRUE;
     END_IF
@@ -488,8 +563,12 @@ IF NOT bCatalogReady OR NOT bCatalogValid OR (NOT fbDiscovery.bReady AND NOT bBi
     bReady := FALSE;
 END_IF
 UpdateCommandReadiness();
+fbShutter.TickService(nClockMs := nClockMs, bTransportReady := bShutterActive AND CanReceiveCommand());
 
 IF bConnected AND bQueueResetComplete AND bSubscriptionsAccepted THEN
+    // Drop outstanding service capabilities before draining a multi-scan SDK backlog.
+    // Ordinary light commands and STOP still follow their existing receive paths.
+    IF fbClient.fbMessageQueue.nQueuedMessages > 16 THEN fbShutter.InvalidateServiceSession(); END_IF
     nQueueScan := 0;
     WHILE (nQueueScan < 16) AND (fbClient.fbMessageQueue.nQueuedMessages > 0) DO
         bMessageReceived := fbClient.fbMessageQueue.Dequeue(fbMessage := fbMessage);
@@ -543,6 +622,17 @@ IF bConnected AND bQueueResetComplete AND bSubscriptionsAccepted THEN
                 ELSE
                     nRejectedTransportMessages := nRejectedTransportMessages + 1;
                 END_IF
+            ELSIF bShutterActive AND ((sTopic = fbShutter.GetCommandTopic()) OR (sTopic = fbShutter.GetPositionTopic()) OR (sTopic = fbShutter.GetOpenTimeTopic()) OR (sTopic = fbShutter.GetCloseTimeTopic()) OR (sTopic = fbShutter.GetSaveTopic()) OR (bTestNamespace AND (sTopic = fbShutter.GetServiceTopic()))) AND (nPayloadSize <= 127) THEN
+                sShutterPayload := '';
+                nPayloadCapacity := SIZEOF(sShutterPayload);
+                bPayloadReceived := fbMessage.GetPayload(pPayload := ADR(sShutterPayload), nPayloadSize := nPayloadCapacity, bSetNullTermination := TRUE);
+                IF bPayloadReceived AND (INT_TO_UDINT(LEN(sShutterPayload)) = nPayloadSize) THEN
+                    IF NOT fbShutter.Receive(sTopic := sTopic, sPayload := sShutterPayload, bEnabled := bShutterActive, bCanReceive := CanReceiveCommand()) THEN
+                        nRejectedTransportMessages := nRejectedTransportMessages + 1;
+                    END_IF
+                ELSE
+                    nRejectedTransportMessages := nRejectedTransportMessages + 1;
+                END_IF
             ELSIF (nPayloadSize = 2) OR (nPayloadSize = 3) THEN
                 nPayloadCapacity := SIZEOF(sPayload);
                 bPayloadReceived := fbMessage.GetPayload(pPayload := ADR(sPayload), nPayloadSize := nPayloadCapacity, bSetNullTermination := TRUE);
@@ -573,7 +663,8 @@ nLostMessages := fbClient.fbMessageQueue.nLostMessages;]]></ST>
     <Method Name="InvalidateReadiness" Id="{b9571d0c-ea13-417c-a986-2c62c6c24915}">
       <Declaration><![CDATA[METHOD PROTECTED InvalidateReadiness]]></Declaration>
       <Implementation><ST><![CDATA[bReady := FALSE;
- bBirthRefreshActive := FALSE;
+bBirthRefreshActive := FALSE;
+ResetShutterReplay();
 fbProtocol.SetConnection(bNewReady := FALSE);]]></ST></Implementation>
     </Method>
     <Method Name="FenceForDiscoveryChange" Id="{8b922b78-910e-46a0-8df2-a774f24454d1}">
@@ -583,6 +674,7 @@ bBirthRefreshActive := FALSE;
 bReady := FALSE;
 bOnlineAccepted := FALSE;
 bOfflineAccepted := FALSE;
+ResetShutterReplay();
 eLifecyclePhase := E_MqttLifecyclePhase.OfflineFence;
 fbProtocol.RequestSnapshot();
 UpdateCommandReadiness();]]></ST></Implementation>
@@ -698,7 +790,8 @@ UpdateCommandReadiness();]]></ST></Implementation>
     </Method>
     <Method Name="UpdateCommandReadiness" Id="{225275a9-dc78-4622-b0b7-270695bcacdc}">
       <Declaration><![CDATA[METHOD PROTECTED UpdateCommandReadiness]]></Declaration>
-      <Implementation><ST><![CDATA[fbProtocol.SetConnection(bNewReady := bReady AND bConnected AND bQueueResetComplete AND bSubscriptionsAccepted AND NOT bDisconnectForQueue AND NOT bSessionPresentRejected AND NOT bCommandCoverageFence AND NOT fbDiscovery.bCoverageFault);]]></ST></Implementation>
+      <Implementation><ST><![CDATA[fbProtocol.SetConnection(bNewReady := bReady AND bConnected AND bQueueResetComplete AND bSubscriptionsAccepted AND NOT bDisconnectForQueue AND NOT bSessionPresentRejected AND NOT bCommandCoverageFence AND NOT fbDiscovery.bCoverageFault);
+IF NOT CanReceiveCommand() OR NOT bShutterActive THEN fbShutter.Reset(); END_IF]]></ST></Implementation>
     </Method>
     <Method Name="ReceiveLightCommand" Id="{d8220aab-8679-4e87-84d8-d482c3903572}">
       <Declaration><![CDATA[METHOD PROTECTED ReceiveLightCommand : BOOL
@@ -804,6 +897,10 @@ IF PlanCurrentState THEN
         eLifecyclePhase := E_MqttLifecyclePhase.Ready;
     END_IF
 ELSIF bBirthRefreshActive THEN
+    IF bShutterActive AND ((nShutterDiscoveryIndex <= 4) OR bShutterSnapshotPending) THEN
+        eLifecyclePhase := E_MqttLifecyclePhase.StateSnapshot;
+        RETURN;
+    END_IF
     bBirthRefreshActive := FALSE;
     eLifecyclePhase := E_MqttLifecyclePhase.Ready;
     IF fbDiscovery.bReady AND (nBirthRefreshCompleted < 16#FFFFFFFF) THEN
@@ -840,6 +937,7 @@ END_VAR]]></Declaration>
       <Implementation><ST><![CDATA[bWasConnected := TRUE;
 bBirthSubscribed := FALSE;
 bDiscoverySubscribed := FALSE;
+nShutterSubscription := 0;
 bCommandCoverageFence := TRUE;
 eObservedHaStatus := E_MqttObservedHaStatus.Unknown;
 FenceForDiscoveryChange();
@@ -904,8 +1002,77 @@ ELSIF sStatus = 'online' THEN
         IF nBirthRefreshStarted < 16#FFFFFFFF THEN nBirthRefreshStarted := nBirthRefreshStarted + 1; END_IF
         fbDiscovery.RequestReplay();
         fbProtocol.RequestSnapshot();
+        // A healthy birth refresh preserves accepted commands and staged calibration.
+        nShutterDiscoveryIndex := 1;
+        bShutterSnapshotPending := TRUE;
+        nShutterNextPublishMs := 0;
         eLifecyclePhase := E_MqttLifecyclePhase.Discovery;
     END_IF
+END_IF]]></ST></Implementation>
+    </Method>
+    <Method Name="GetClockMs" Id="{1B1EA0A3-ADAD-4A18-BB0F-062E1C304E22}">
+      <Declaration><![CDATA[METHOD PUBLIC GetClockMs : ULINT]]></Declaration>
+      <Implementation><ST><![CDATA[GetClockMs := nClockMs;]]></ST></Implementation>
+    </Method>
+    <Method Name="ResetShutterReplay" Id="{35727C59-5A25-4FF8-9958-71D81CBD4071}">
+      <Declaration><![CDATA[METHOD PRIVATE ResetShutterReplay]]></Declaration>
+      <Implementation><ST><![CDATA[fbShutter.Reset();
+nShutterDiscoveryIndex := 1;
+bShutterSnapshotPending := TRUE;
+nShutterNextPublishMs := 0;
+sLastShutterPayload := '';]]></ST></Implementation>
+    </Method>
+    <Method Name="PublishShutterCycle" Id="{35727C59-5A25-4FF8-9958-71D81CBD4072}">
+      <Declaration><![CDATA[METHOD PROTECTED PublishShutterCycle : BOOL
+VAR_INPUT
+    stSnapshot : ST_MqttShutterSnapshot;
+END_VAR
+VAR
+    bAccepted : BOOL;
+    bDiscoveryItem : BOOL;
+    nGeneration : UDINT;
+    nPayloadBytes : UDINT;
+    nScan : UDINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[PublishShutterCycle := FALSE;
+IF NOT bShutterActive OR NOT CanPublishStateOnline() OR (nClockMs < nShutterNextPublishMs) THEN RETURN; END_IF
+IF bShutterPositionWasKnown <> stSnapshot.bPositionKnown THEN
+    // HA cannot clear an old numeric position via an empty/null position payload.
+    // Remove/re-add the position subscription and feature with stable discovery identity.
+    bShutterPositionWasKnown := stSnapshot.bPositionKnown;
+    nShutterDiscoveryIndex := 1;
+    bShutterSnapshotPending := TRUE;
+END_IF
+bDiscoveryItem := nShutterDiscoveryIndex <= 4;
+IF bDiscoveryItem THEN
+    IF NOT fbShutter.BuildDiscovery(nIndex := nShutterDiscoveryIndex, bPositionKnown := stSnapshot.bPositionKnown) THEN RETURN; END_IF
+ELSE
+    IF NOT fbShutter.BuildState(stSnapshot := stSnapshot) THEN RETURN; END_IF
+    IF NOT bShutterSnapshotPending AND (sLastShutterPayload = fbShutter.sPayload) THEN RETURN; END_IF
+END_IF
+nGeneration := nLifecycleGeneration;
+nPayloadBytes := SIZEOF(fbShutter.sPayload);
+FOR nScan := 0 TO SIZEOF(fbShutter.sPayload) - 1 DO
+    IF fbShutter.sPayload[nScan] = 0 THEN nPayloadBytes := nScan; EXIT; END_IF
+END_FOR
+IF nPayloadBytes >= SIZEOF(fbShutter.sPayload) THEN RETURN; END_IF
+bAccepted := fbClient.Publish(sTopic := fbShutter.sTopic, pPayload := ADR(fbShutter.sPayload),
+    nPayloadSize := nPayloadBytes, eQoS := TcIotMqttQos.AtLeastOnceDelivery,
+    bRetain := TRUE, bQueue := FALSE);
+PublishShutterCycle := TRUE;
+CheckPublishError();
+IF bError OR NOT fbClient.bConnected OR (nGeneration <> nLifecycleGeneration) THEN RETURN; END_IF
+IF bAccepted THEN
+    IF bDiscoveryItem THEN
+        nShutterDiscoveryIndex := nShutterDiscoveryIndex + 1;
+        nShutterNextPublishMs := nClockMs;
+    ELSE
+        sLastShutterPayload := fbShutter.sPayload;
+        bShutterSnapshotPending := FALSE;
+        nShutterNextPublishMs := nClockMs + 250;
+    END_IF
+ELSE
+    nShutterNextPublishMs := nClockMs + 1000;
 END_IF]]></ST></Implementation>
     </Method>
     <Method Name="ValidateCopiedMessage" Id="{2a13be2d-ec11-46b9-92a5-ed3cad3200c1}">

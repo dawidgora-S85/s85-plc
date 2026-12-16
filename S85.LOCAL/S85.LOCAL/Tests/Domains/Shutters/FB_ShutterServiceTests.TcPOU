@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_ShutterServiceTests" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65542}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_ShutterServiceTests EXTENDS TcUnit.FB_TestSuite
+VAR
+    fbWire : FB_MqttShutterProtocol;
+    stWireSnapshot : ST_MqttShutterSnapshot;
+    nWireStage : UINT;
+    sOldServicePacket : STRING(127);
+    sOldServiceSession : STRING(32);
+END_VAR
+]]></Declaration>
+    <Implementation><ST><![CDATA[ShortExpiry();
+BusyDoesNotExtend();
+LongAndLimits();
+StopAndReverse();
+TransportLoss();
+ClockReset();
+UncalibratedRaw();
+PhysicalStop();
+CommandIdentity();
+MalformedCommands();
+ExpiredWait();
+HeldButtonInhibit();
+StopInvalidatesWireToken();]]></ST></Implementation>
+    <Method Name="ShortExpiry" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65543}">
+      <Declaration><![CDATA[METHOD PRIVATE ShortExpiry
+VAR
+    fbJob : FB_ShutterTimedService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter expires by elapsed PLC clock without calibration');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter expires by elapsed PLC clock without calibration') THEN RETURN; END_IF
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedUp; cmd.tDuration := T#500MS;
+cmd.nStartDeadlineMs := 3000;
+fbJob(stCommand := cmd, bAllowed := TRUE, bCanStart := TRUE, nNowMs := 1000);
+AssertTrue(Condition := fbJob.bUpRelay AND NOT fbJob.bDownRelay, Message := 'Timed up energizes one direction');
+cmd.bExecute := FALSE;
+fbJob(stCommand := cmd, nNowMs := 1490);
+AssertTrue(Condition := fbJob.bUpRelay AND (fbJob.tRemaining = T#10MS), Message := 'Remaining time comes from actual clock');
+fbJob(nNowMs := 1510);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bUpRelay OR fbJob.bDownRelay, Message := 'Outputs off after deadline');
+AssertTrue(Condition := fbJob.tLastElapsed = T#510MS, Message := 'Reports actual observed output interval including scan overshoot');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="BusyDoesNotExtend" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65544}">
+      <Declaration><![CDATA[METHOD PRIVATE BusyDoesNotExtend
+VAR
+    fbJob : FB_ShutterTimedService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter ignores busy duplicate without interruption or extension');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter ignores busy duplicate without interruption or extension') THEN RETURN; END_IF
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedUp; cmd.tDuration := T#500MS;
+cmd.nStartDeadlineMs := 3000;
+fbJob(stCommand := cmd, bAllowed := TRUE, bCanStart := TRUE, nNowMs := 1000);
+cmd.tDuration := T#2S;
+fbJob(stCommand := cmd, nNowMs := 1100);
+AssertTrue(Condition := fbJob.bUpRelay, Message := 'Busy duplicate does not drop output for one scan');
+fbJob(nNowMs := 1500);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bUpRelay, Message := 'Duplicate at expiry cannot restart the job');
+AssertTrue(Condition := fbJob.tLastElapsed = T#500MS, Message := 'Busy request never extends duration');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="LongAndLimits" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65545}">
+      <Declaration><![CDATA[METHOD PRIVATE LongAndLimits
+VAR
+    fbJob : FB_ShutterTimedService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter distinguishes short jog and bounded full travel measurement');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter distinguishes short jog and bounded full travel measurement') THEN RETURN; END_IF
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedDown; cmd.tDuration := T#60S;
+cmd.nStartDeadlineMs := 3000;
+fbJob(stCommand := cmd, bAllowed := TRUE, bCanStart := TRUE, nNowMs := 1000);
+AssertFalse(Condition := fbJob.bActive, Message := 'Jog rejects a sixty second request');
+cmd.bServiceMeasurement := TRUE;
+fbJob(stCommand := cmd, nNowMs := 1010);
+AssertTrue(Condition := fbJob.bDownRelay AND fbJob.bActive, Message := 'Explicit measurement permits sixty seconds');
+cmd.bExecute := FALSE;
+fbJob(stCommand := cmd, nNowMs := 61010);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bDownRelay, Message := 'Long measurement has independent hard deadline');
+cmd.bExecute := TRUE; cmd.tDuration := T#60001MS;
+cmd.nStartDeadlineMs := 63000;
+fbJob(stCommand := cmd, nNowMs := 61020);
+AssertFalse(Condition := fbJob.bActive, Message := 'Above measurement limit rejected');
+cmd.tDuration := T#99MS;
+fbJob(stCommand := cmd, nNowMs := 61030);
+AssertFalse(Condition := fbJob.bActive, Message := 'Below minimum rejected');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="StopAndReverse" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65546}">
+      <Declaration><![CDATA[METHOD PRIVATE StopAndReverse
+VAR
+    fbJob : FB_ShutterTimedService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter excludes reversal delay from measured output time');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter excludes reversal delay from measured output time') THEN RETURN; END_IF
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedDown; cmd.tDuration := T#1S;
+cmd.nStartDeadlineMs := 3000;
+fbJob(stCommand := cmd, bAllowed := TRUE, bCanStart := TRUE, nNowMs := 1000,
+    bHadDirection := TRUE, bLastOpening := TRUE, nLastPoweredAtMs := 1000, tReverseDelay := T#500MS);
+AssertTrue(Condition := fbJob.bActive AND NOT fbJob.bUpRelay AND NOT fbJob.bDownRelay, Message := 'Reverse starts with both outputs off');
+cmd.bExecute := FALSE;
+fbJob(stCommand := cmd, nNowMs := 1490);
+AssertTrue(Condition := fbJob.tElapsed = T#0MS, Message := 'Wait time is not measured as energized time');
+fbJob(nNowMs := 1500);
+AssertTrue(Condition := fbJob.bDownRelay, Message := 'Direction starts after complete off interval');
+fbJob(nNowMs := 1750, bStop := TRUE);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bDownRelay, Message := 'STOP ends measurement');
+AssertTrue(Condition := fbJob.tLastElapsed = T#250MS, Message := 'Last elapsed records only powered interval');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="TransportLoss" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65547}">
+      <Declaration><![CDATA[METHOD PRIVATE TransportLoss
+VAR
+    fbJob : FB_ShutterTimedService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter transport loss stops and never resumes');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter transport loss stops and never resumes') THEN RETURN; END_IF
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedUp; cmd.tDuration := T#5S; cmd.bServiceMeasurement := TRUE;
+cmd.nStartDeadlineMs := 3000;
+fbJob(stCommand := cmd, bAllowed := TRUE, bCanStart := TRUE, nNowMs := 1000);
+cmd.bExecute := FALSE;
+fbJob(stCommand := cmd, nNowMs := 1250, bAllowed := FALSE);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bUpRelay, Message := 'Transport inhibit stops outputs');
+AssertTrue(Condition := fbJob.tLastElapsed = T#250MS, Message := 'Aborted interval remains observable');
+fbJob(nNowMs := 1300, bAllowed := TRUE);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bUpRelay, Message := 'Reconnect does not resume command');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="ClockReset" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65548}">
+      <Declaration><![CDATA[METHOD PRIVATE ClockReset
+VAR
+    fbJob : FB_ShutterTimedService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter clock rollback fails closed');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter clock rollback fails closed') THEN RETURN; END_IF
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedUp; cmd.tDuration := T#1S;
+cmd.nStartDeadlineMs := 3000;
+fbJob(stCommand := cmd, bAllowed := TRUE, bCanStart := TRUE, nNowMs := 1000);
+cmd.bExecute := FALSE;
+fbJob(stCommand := cmd, nNowMs := 1100);
+fbJob(nNowMs := 900);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bUpRelay, Message := 'Backward time cannot extend motion');
+AssertTrue(Condition := fbJob.sFinishReason = 'clock_reset', Message := 'Clock failure is diagnosable');
+cmd.bExecute := TRUE; cmd.nStartDeadlineMs := 2000;
+fbJob(stCommand := cmd, nNowMs := 900);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bUpRelay, Message := 'Frozen clock cannot admit a new run');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="UncalibratedRaw" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65549}">
+      <Declaration><![CDATA[METHOD PRIVATE UncalibratedRaw
+VAR
+    fbShutter : FB_Shutter;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter RAW works before calibration but never invents position');
+IF TcUnit.IS_TEST_FINISHED('Shutter RAW works before calibration but never invents position') THEN RETURN; END_IF
+fbShutter(bEnabled := TRUE, bAllowTimedService := TRUE, bServiceTransportReady := TRUE,
+    tCycleTime := T#10MS, nServiceNowMs := 1000);
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedUp; cmd.tDuration := T#500MS;
+cmd.nStartDeadlineMs := 3000;
+fbShutter(stCommand := cmd, nServiceNowMs := 1010);
+AssertTrue(Condition := fbShutter.bUpRelay AND fbShutter.stStatus.bServiceActive, Message := 'Explicit LOCAL service bypasses absent calibration');
+AssertFalse(Condition := fbShutter.bConfigValid OR fbShutter.stStatus.bPositionKnown, Message := 'RAW does not make calibration valid');
+cmd.bExecute := FALSE;
+fbShutter(stCommand := cmd, nServiceNowMs := 1510);
+AssertFalse(Condition := fbShutter.bUpRelay OR fbShutter.bDownRelay OR fbShutter.stStatus.bPositionKnown, Message := 'Timed endpoint is not a measured position');
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.SetPosition; cmd.fPosition := 50.0;
+fbShutter(stCommand := cmd, nServiceNowMs := 1520);
+AssertFalse(Condition := fbShutter.bUpRelay OR fbShutter.bDownRelay, Message := 'Percent control still requires calibration and reference');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="PhysicalStop" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E6554A}">
+      <Declaration><![CDATA[METHOD PRIVATE PhysicalStop
+VAR
+    fbShutter : FB_Shutter;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter physical press stops timed service and PROD default denies it');
+IF TcUnit.IS_TEST_FINISHED('Shutter physical press stops timed service and PROD default denies it') THEN RETURN; END_IF
+fbShutter(bEnabled := TRUE, bHasButtons := TRUE, bServiceTransportReady := TRUE, tCycleTime := T#10MS, nServiceNowMs := 1000);
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedDown; cmd.tDuration := T#1S;
+cmd.nStartDeadlineMs := 3000;
+fbShutter(stCommand := cmd, nServiceNowMs := 1010);
+AssertFalse(Condition := fbShutter.bDownRelay, Message := 'Service opt-in defaults off for PROD');
+fbShutter(bAllowTimedService := TRUE, nServiceNowMs := 1020);
+AssertTrue(Condition := fbShutter.bDownRelay, Message := 'Explicit LOCAL opt-in permits service');
+cmd.bExecute := FALSE;
+fbShutter(stCommand := cmd, bButtonUp := TRUE, nServiceNowMs := 1030);
+AssertFalse(Condition := fbShutter.bUpRelay OR fbShutter.bDownRelay OR fbShutter.stStatus.bServiceActive, Message := 'Fresh local press is STOP, not reverse');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="CommandIdentity" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E6554B}">
+      <Declaration><![CDATA[METHOD PRIVATE CommandIdentity
+VAR
+    fbGate : FB_MqttShutterService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Service commands are atomic single use and rejected busy work is consumed');
+IF TcUnit.IS_TEST_FINISHED('Service commands are atomic single use and rejected busy work is consumed') THEN RETURN; END_IF
+fbGate.Tick(nClockMs := 990, bEnabled := TRUE, nSessionSeed := 41);
+fbGate.Tick(nClockMs := 1000, bEnabled := TRUE, nSessionSeed := 42);
+AssertTrue(Condition := fbGate.Receive(sPayload := '42|1|jog|up|500|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Atomic short move accepted');
+AssertTrue(Condition := cmd.bExecute AND (cmd.eAction = E_ShutterAction.TimedUp) AND (cmd.tDuration = T#500MS), Message := 'Direction and duration remain one command');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|up|500|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Duplicate cannot execute twice');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|2|measure|down|60000|2000', bCanStart := FALSE, stCommand => cmd), Message := 'Busy work rejected without queue');
+AssertTrue(Condition := fbGate.nNextSequence = 3, Message := 'Rejected busy work cannot execute later');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|2|measure|down|60000|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Retry of consumed busy request stays rejected');
+AssertTrue(Condition := fbGate.Receive(sPayload := '42|3|measure|down|60000|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Explicit long move accepted');
+AssertTrue(Condition := cmd.bServiceMeasurement AND (cmd.tDuration = T#60S), Message := 'Long mode is explicit');
+fbGate.Reset();
+fbGate.Tick(nClockMs := 1100, bEnabled := TRUE, nSessionSeed := 43);
+fbGate.Tick(nClockMs := 1110, bEnabled := TRUE, nSessionSeed := 44);
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|up|500|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Previous session cannot replay');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="MalformedCommands" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E6554C}">
+      <Declaration><![CDATA[METHOD PRIVATE MalformedCommands
+VAR
+    fbGate : FB_MqttShutterService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Service commands reject malformed expired and excessive values');
+IF TcUnit.IS_TEST_FINISHED('Service commands reject malformed expired and excessive values') THEN RETURN; END_IF
+fbGate.Tick(nClockMs := 990, bEnabled := TRUE, nSessionSeed := 41);
+fbGate.Tick(nClockMs := 1000, bEnabled := TRUE, nSessionSeed := 42);
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|up|500|999', bCanStart := TRUE, stCommand => cmd), Message := 'Expired command rejected');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|up|500|3001', bCanStart := TRUE, stCommand => cmd), Message := 'Excessive validity window rejected');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|down|3001|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Jog cannot become long measurement implicitly');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|measure|down|60001|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Measurement upper limit enforced');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|up|+500|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Signed duration rejected');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|up|500|184467440737095516160', bCanStart := TRUE, stCommand => cmd), Message := 'Integer overflow rejected');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42||jog|up|500|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Missing token rejected');
+AssertFalse(Condition := fbGate.Receive(sPayload := '42|1|jog|sideways|500|2000', bCanStart := TRUE, stCommand => cmd), Message := 'Unknown direction rejected');
+AssertTrue(Condition := fbGate.nNextSequence = 1, Message := 'Malformed work is never admitted');
+fbGate.Tick(nClockMs := 900, bEnabled := TRUE, nSessionSeed := 42);
+AssertFalse(Condition := fbGate.bReady, Message := 'Clock rollback invalidates session');
+fbGate.Tick(nClockMs := 910, bEnabled := TRUE, nSessionSeed := 43);
+AssertTrue(Condition := fbGate.sSession = '43', Message := 'New clock epoch requires new session');
+fbGate.Tick(nClockMs := 910, bEnabled := TRUE, nSessionSeed := 44);
+AssertFalse(Condition := fbGate.bReady, Message := 'Frozen clock cannot issue a usable capability');
+fbGate.Tick(nClockMs := 910, bEnabled := TRUE, nSessionSeed := 45);
+AssertFalse(Condition := fbGate.bReady, Message := 'Repeated frozen clock remains blocked');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="ExpiredWait" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E6554D}">
+      <Declaration><![CDATA[METHOD PRIVATE ExpiredWait
+VAR
+    fbJob : FB_ShutterTimedService;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter never energizes after command expires during reversal wait');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter never energizes after command expires during reversal wait') THEN RETURN; END_IF
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedDown;
+cmd.tDuration := T#1S; cmd.nStartDeadlineMs := 3000;
+fbJob(stCommand := cmd, bAllowed := TRUE, bCanStart := TRUE, nNowMs := 1000,
+    bHadDirection := TRUE, bLastOpening := TRUE, nLastPoweredAtMs := 1000, tReverseDelay := T#3S);
+AssertTrue(Condition := fbJob.bActive AND NOT fbJob.bDownRelay, Message := 'Request waits with outputs off');
+cmd.bExecute := FALSE;
+fbJob(stCommand := cmd, nNowMs := 3010);
+AssertFalse(Condition := fbJob.bActive OR fbJob.bUpRelay OR fbJob.bDownRelay, Message := 'Expired waiting request discarded');
+AssertTrue(Condition := fbJob.sFinishReason = 'expired_before_start', Message := 'Expired start is explicit');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="HeldButtonInhibit" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E6554E}">
+      <Declaration><![CDATA[METHOD PRIVATE HeldButtonInhibit
+VAR
+    fbShutter : FB_Shutter;
+    cfg : ST_ShutterConfig;
+    cmd : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Timed shutter held local input and malformed reverse delay inhibit start');
+IF TcUnit.IS_TEST_FINISHED('Timed shutter held local input and malformed reverse delay inhibit start') THEN RETURN; END_IF
+fbShutter(bEnabled := TRUE, bHasButtons := TRUE, bButtonUp := TRUE,
+    bAllowTimedService := TRUE, bServiceTransportReady := TRUE, tCycleTime := T#10MS, nServiceNowMs := 1000);
+cmd.bExecute := TRUE; cmd.eAction := E_ShutterAction.TimedDown;
+cmd.tDuration := T#500MS; cmd.nStartDeadlineMs := 3000;
+fbShutter(stCommand := cmd, nServiceNowMs := 1010);
+AssertFalse(Condition := fbShutter.bUpRelay OR fbShutter.bDownRelay, Message := 'Startup-held local button blocks remote RAW');
+cmd.bExecute := FALSE;
+cfg.tReverseDelay := T#11S;
+fbShutter(stConfig := cfg, stCommand := cmd, bButtonUp := FALSE, nServiceNowMs := 1020);
+cmd.bExecute := TRUE;
+fbShutter(stCommand := cmd, nServiceNowMs := 1030);
+AssertFalse(Condition := fbShutter.bUpRelay OR fbShutter.bDownRelay, Message := 'Malformed nonzero delay is not replaced with a shorter value');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+    <Method Name="SessionFromPayload" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E6554F}">
+      <Declaration><![CDATA[METHOD PRIVATE SessionFromPayload : STRING(32)
+VAR_INPUT
+    sBody : STRING(2047);
+END_VAR
+VAR
+    sKey : STRING(32) := '"service_session":"';
+    i : UINT;
+    j : UINT;
+    k : UINT;
+    bMatch : BOOL;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[SessionFromPayload := '';
+FOR i := 0 TO 2015 - INT_TO_UINT(LEN(sKey)) DO
+    bMatch := TRUE;
+    FOR j := 0 TO INT_TO_UINT(LEN(sKey)) - 1 DO
+        IF sBody[i + j] <> sKey[j] THEN bMatch := FALSE; EXIT; END_IF
+    END_FOR
+    IF bMatch THEN
+        FOR k := 0 TO 31 DO
+            IF sBody[i + INT_TO_UINT(LEN(sKey)) + k] = 34 THEN RETURN; END_IF
+            SessionFromPayload[k] := sBody[i + INT_TO_UINT(LEN(sKey)) + k];
+            SessionFromPayload[k + 1] := 0;
+        END_FOR
+        SessionFromPayload := '';
+        RETURN;
+    END_IF
+END_FOR]]></ST></Implementation>
+    </Method>
+    <Method Name="StopInvalidatesWireToken" Id="{7BC3CED7-7556-4D0B-AEC7-6777B8E65550}">
+      <Declaration><![CDATA[METHOD PRIVATE StopInvalidatesWireToken
+VAR
+    cmd : ST_ShutterCommand;
+    sNewSession : STRING(32);
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[TEST('Shutter STOP invalidates delayed service command across receive scans');
+IF TcUnit.IS_TEST_FINISHED('Shutter STOP invalidates delayed service command across receive scans') THEN RETURN; END_IF
+IF nWireStage = 0 THEN
+    fbWire.Configure(bTest := TRUE);
+    stWireSnapshot.bEnabled := TRUE;
+    stWireSnapshot.bServiceEnabled := TRUE;
+    stWireSnapshot.sMotion := 'stopped';
+    fbWire.SetServiceSnapshot(stSnapshot := stWireSnapshot);
+    fbWire.TickService(nClockMs := 990, bTransportReady := TRUE);
+    fbWire.TickService(nClockMs := 1000, bTransportReady := TRUE);
+    fbWire.BuildState(stSnapshot := stWireSnapshot);
+    sOldServiceSession := SessionFromPayload(sBody := fbWire.sPayload);
+    AssertTrue(Condition := sOldServiceSession <> '', Message := 'PLC publishes a fresh command session');
+    sOldServicePacket := CONCAT(sOldServiceSession, '|1|jog|up|500|2000');
+    AssertTrue(Condition := fbWire.Receive(sTopic := fbWire.GetCommandTopic(), sPayload := 'STOP',
+        bEnabled := TRUE, bCanReceive := TRUE), Message := 'STOP accepted independently of service token');
+    cmd := fbWire.PopCommand();
+    AssertTrue(Condition := cmd.bExecute AND (cmd.eAction = E_ShutterAction.Stop), Message := 'STOP remains deliverable');
+    AssertFalse(Condition := fbWire.Receive(sTopic := fbWire.GetServiceTopic(), sPayload := sOldServicePacket,
+        bEnabled := TRUE, bCanReceive := TRUE), Message := 'Same-batch delayed start rejected after STOP');
+    nWireStage := 1;
+    RETURN;
+END_IF
+fbWire.TickService(nClockMs := 1010, bTransportReady := TRUE);
+fbWire.TickService(nClockMs := 1020, bTransportReady := TRUE);
+fbWire.BuildState(stSnapshot := stWireSnapshot);
+sNewSession := SessionFromPayload(sBody := fbWire.sPayload);
+AssertTrue(Condition := (sNewSession <> '') AND (sNewSession <> sOldServiceSession), Message := 'Next scan establishes a new session');
+AssertFalse(Condition := fbWire.Receive(sTopic := fbWire.GetServiceTopic(), sPayload := sOldServicePacket,
+    bEnabled := TRUE, bCanReceive := TRUE), Message := 'Still timely packet from earlier SDK backlog cannot restart');
+cmd := fbWire.PopCommand();
+AssertFalse(Condition := cmd.bExecute, Message := 'No delayed movement was queued');
+TEST_FINISHED();]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

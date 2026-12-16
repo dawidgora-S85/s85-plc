@@ -6,6 +6,11 @@
 - Keep changes narrow. Do not change hardware, I/O mappings or target settings without explicit authorization.
 - Record task-specific progress and verification results in the PR, not in project documentation.
 
+## Backlog
+
+- The project backlog lives in [S85 Home in Notion](https://app.notion.com/p/dawid-gora/S85-Home-4389fc7a0c668077a702cb1cb27e51ef?source=copy_link).
+- Add project tasks to the Tasks database linked to S85 Home. Check existing tasks before creating duplicates.
+
 ## PLC project structure
 
 - `S85.PROD/S85.PROD.tsproj` owns production system composition, task scheduling, EtherCAT configuration and I/O mappings.

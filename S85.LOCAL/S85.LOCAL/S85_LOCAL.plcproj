@@ -30,7 +30,16 @@
     <Compile Include="Infrastructure\IO\Simulation\POUs\FB_SimulationOutputs.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Infrastructure\IO\Simulation\POUs\FB_WorkshopShutterPersistence.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Infrastructure\IO\Simulation\POUs\FB_ShutterPlant.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_WorkshopSimulation.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_WorkshopShutterPersistence.TcGVL">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_EntrywaySimulation.TcGVL">
@@ -39,13 +48,19 @@
     <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_HallSimulation.TcGVL">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_BathroomSimulation.TcGVL"><SubType>Code</SubType></Compile>
+    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_BathroomSimulation.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Tests\Domains\Lighting\POUs\FB_LightTests.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Tests\Domains\Lighting\POUs\FB_WorkshopTests.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Tests\Domains\Shutters\FB_ShutterTests.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Domains\Shutters\FB_ShutterServiceTests.TcPOU"><SubType>Code</SubType></Compile>
     <Compile Include="Tests\Application\POUs\FB_HomeTests.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -73,17 +88,31 @@
     <Compile Include="Tests\Application\POUs\FB_LocalIntegrationTests.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="Tests\Application\POUs\FB_StaircaseTests.TcPOU"><SubType>Code</SubType></Compile>
+    <Compile Include="Tests\Application\POUs\FB_StaircaseTests.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Application\POUs\FB_WorkshopShutterTests.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Shared\FB_MqttShutterProtocolTests.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Tests\Shared\POUs\FB_ButtonTests.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Tests\PRG_Tests.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-      <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_LivingRoomSimulation.TcGVL"><SubType>Code</SubType></Compile>
-    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_KitchenSimulation.TcGVL"><SubType>Code</SubType></Compile>
-    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_StaircaseSimulation.TcGVL"><SubType>Code</SubType></Compile>
-</ItemGroup>
+    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_LivingRoomSimulation.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_KitchenSimulation.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Infrastructure\IO\Simulation\GVLs\GVL_StaircaseSimulation.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
+  </ItemGroup>
   <ItemGroup>
     <Folder Include="Application" />
     <Folder Include="Application\POUs" />
@@ -96,6 +125,7 @@
     <Folder Include="Tests\Domains" />
     <Folder Include="Tests\Domains\Lighting" />
     <Folder Include="Tests\Domains\Lighting\POUs" />
+    <Folder Include="Tests\Domains\Shutters" />
     <Folder Include="Tests\Application" />
     <Folder Include="Tests\Application\POUs" />
     <Folder Include="Tests\Shared" />
@@ -105,6 +135,10 @@
     <PlaceholderReference Include="Tc2_Standard">
       <DefaultResolution>Tc2_Standard, * (Beckhoff Automation GmbH)</DefaultResolution>
       <Namespace>Tc2_Standard</Namespace>
+    </PlaceholderReference>
+    <PlaceholderReference Include="Tc2_Utilities">
+      <DefaultResolution>Tc2_Utilities, * (Beckhoff Automation GmbH)</DefaultResolution>
+      <Namespace>Tc2_Utilities</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="Tc2_System">
       <DefaultResolution>Tc2_System, * (Beckhoff Automation GmbH)</DefaultResolution>
@@ -135,8 +169,8 @@
   <ProjectExtensions>
     <PlcProjectOptions>
       <XmlArchive>
-        <Data>
-          <o xml:space="preserve" t="OptionKey">
+  <Data>
+    <o xml:space="preserve" t="OptionKey">
       <v n="Name">"&lt;ProjectRoot&gt;"</v>
       <d n="SubKeys" t="Hashtable" ckt="String" cvt="OptionKey">
         <v>{192FAD59-8248-4824-A8DE-9177C94C195A}</v>
@@ -149,7 +183,12 @@
         <o>
           <v n="Name">"{246001F4-279D-43AC-B241-948EB31120E1}"</v>
           <d n="SubKeys" t="Hashtable" />
-          <d n="Values" t="Hashtable" />
+          <d n="Values" t="Hashtable" ckt="String" cvt="Boolean">
+            <v>GeneralPropertySupport</v>
+            <v>True</v>
+            <v>UnicodeStrings</v>
+            <v>False</v>
+          </d>
         </o>
         <v>{29BD8D0C-3586-4548-BB48-497B9A01693F}</v>
         <o>
@@ -168,7 +207,10 @@
               <d n="Values" t="Hashtable" />
             </o>
           </d>
-          <d n="Values" t="Hashtable" />
+          <d n="Values" t="Hashtable" ckt="String" cvt="Boolean">
+            <v>PerformStaticAnalyse</v>
+            <v>False</v>
+          </d>
         </o>
         <v>{40450F57-0AA3-4216-96F3-5444ECB29763}</v>
         <o>
@@ -212,14 +254,14 @@
       </d>
       <d n="Values" t="Hashtable" />
     </o>
-        </Data>
-        <TypeList>
-          <Type n="Boolean">System.Boolean</Type>
-          <Type n="Hashtable">System.Collections.Hashtable</Type>
-          <Type n="OptionKey">{54dd0eac-a6d8-46f2-8c27-2f43c7e49861}</Type>
-          <Type n="String">System.String</Type>
-        </TypeList>
-      </XmlArchive>
+  </Data>
+  <TypeList>
+    <Type n="Boolean">System.Boolean</Type>
+    <Type n="Hashtable">System.Collections.Hashtable</Type>
+    <Type n="OptionKey">{54dd0eac-a6d8-46f2-8c27-2f43c7e49861}</Type>
+    <Type n="String">System.String</Type>
+  </TypeList>
+</XmlArchive>
     </PlcProjectOptions>
   </ProjectExtensions>
 </Project>

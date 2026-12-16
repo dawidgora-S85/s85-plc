@@ -1,0 +1,6 @@
+# Lovelace dashboard snippet. Paste the card into a manual card editor.
+type: markdown
+title: Narzędzia serwisowe
+content: |-
+  - [Roleta warsztat - TEST](/s85-shutter-test/warsztat)
+  - [Roleta warsztat - PROD](/s85-shutter-prod/warsztat)

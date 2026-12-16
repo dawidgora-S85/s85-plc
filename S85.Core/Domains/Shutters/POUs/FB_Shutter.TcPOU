@@ -1,0 +1,441 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_Shutter" Id="{7b8a5112-1c9a-41c9-a44a-613b39a30f37}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Shutter
+VAR_INPUT
+    stConfig : ST_ShutterConfig;
+    // One command event per scan, not a rising-edge input.
+    stCommand : ST_ShutterCommand;
+    bButtonUp : BOOL;
+    bButtonDown : BOOL;
+    bHasButtons : BOOL;
+    bEnabled : BOOL;
+    bReset : BOOL; // Application passes its task FirstCycle on every PLC start.
+    tCycleTime : TIME;
+    bAllowTimedService : BOOL := FALSE;
+    bServiceTransportReady : BOOL := FALSE;
+    nServiceNowMs : ULINT;
+END_VAR
+VAR_OUTPUT
+    stStatus : ST_ShutterStatus;
+    bUpRelay : BOOL;
+    bDownRelay : BOOL;
+    bConfigValid : BOOL;
+END_VAR
+VAR
+    stPreviousConfig : ST_ShutterConfig;
+    bInitialized : BOOL;
+    bButtonsArmed : BOOL;
+    bWaitForRelease : BOOL;
+    bPrevUp : BOOL;
+    bPrevDown : BOOL;
+    bLocalPress : BOOL;
+    bBothHeld : BOOL;
+    bChanged : BOOL;
+    bActive : BOOL;
+    bReferencing : BOOL;
+    bOpening : BOOL;
+    bLastOpening : BOOL;
+    bHadDirection : BOOL;
+    bRestartInhibit : BOOL;
+    bStopRequested : BOOL;
+    bStartRequested : BOOL;
+    bRequestedOpening : BOOL;
+    bPreviousPowered : BOOL;
+    fRequestedTarget : LREAL;
+    fTarget : LREAL;
+    fCoordinateMs : LREAL;
+    fGoalCoordinateMs : LREAL;
+    fRemainingMs : LREAL;
+    fContinuousMs : LREAL;
+    fOffMs : LREAL;
+    fCycleMs : LREAL;
+    fFullMs : LREAL;
+    nFault : UINT;
+    i : INT;
+    fbTimedService : FB_ShutterTimedService;
+    nLastPoweredAtMs : ULINT;
+    tServiceReverseDelay : TIME;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[IF bReset THEN
+    bActive := FALSE;
+    bInitialized := FALSE;
+    bUpRelay := FALSE;
+    bDownRelay := FALSE;
+    stStatus.bPositionKnown := FALSE;
+    stStatus.fPosition := 0.0;
+    stStatus.eMotion := E_ShutterMotion.Stopped;
+    stStatus.bFault := FALSE;
+    stStatus.nFault := 0;
+    nFault := 0;
+    bWaitForRelease := FALSE;
+    bButtonsArmed := FALSE;
+    // Conservative full off interval after a PLC restart; no auto-resume.
+    bHadDirection := TRUE;
+    bRestartInhibit := TRUE;
+    fOffMs := 0.0;
+    fContinuousMs := 0.0;
+    bConfigValid := ValidateConfig();
+    nLastPoweredAtMs := nServiceNowMs;
+    fbTimedService(bReset := TRUE, nNowMs := nServiceNowMs);
+    stStatus.bServiceActive := FALSE;
+    stStatus.bServiceEnabled := FALSE;
+    stStatus.tServiceElapsed := T#0MS;
+    stStatus.tServiceRemaining := T#0MS;
+    stStatus.tServiceLastElapsed := T#0MS;
+    stStatus.sServiceFinishReason := 'restart';
+    RETURN;
+END_IF
+// Account for the interval during which last scan's outputs were energized.
+fCycleMs := TIME_TO_LREAL(tCycleTime);
+bPreviousPowered := bUpRelay OR bDownRelay;
+IF bPreviousPowered THEN nLastPoweredAtMs := nServiceNowMs; END_IF
+bConfigValid := ValidateConfig();
+IF bPreviousPowered AND bActive AND bConfigValid AND (fCycleMs > 0.0) AND (fCycleMs <= 100.0) THEN
+    fContinuousMs := fContinuousMs + fCycleMs;
+    fRemainingMs := MAX(0.0, fRemainingMs - fCycleMs);
+    fCoordinateMs := MIN(fGoalCoordinateMs, fCoordinateMs + fCycleMs);
+    IF NOT bReferencing THEN
+        stStatus.fPosition := TimePosition(fElapsedMs := fCoordinateMs, bForOpening := bOpening);
+    END_IF
+    IF fRemainingMs <= 0.0 THEN
+        bActive := FALSE;
+        stStatus.fPosition := fTarget;
+        stStatus.bPositionKnown := TRUE;
+    ELSIF fContinuousMs >= TIME_TO_LREAL(stConfig.tMaxRunTime) THEN
+        bActive := FALSE;
+        stStatus.bPositionKnown := FALSE;
+        nFault := 2; // continuous run exceeded
+    END_IF
+END_IF
+IF bPreviousPowered THEN
+    fOffMs := 0.0;
+ELSE
+    fOffMs := MIN(600000.0, fOffMs + MAX(0.0, fCycleMs));
+    fContinuousMs := 0.0;
+END_IF
+bUpRelay := FALSE;
+bDownRelay := FALSE;
+
+// Configuration changes invalidate the old travel model, including during motion.
+bChanged := NOT bInitialized;
+IF bInitialized THEN
+    bChanged := (stPreviousConfig.tOpenTime <> stConfig.tOpenTime)
+        OR (stPreviousConfig.tCloseTime <> stConfig.tCloseTime)
+        OR (stPreviousConfig.tReverseDelay <> stConfig.tReverseDelay)
+        OR (stPreviousConfig.tEndMargin <> stConfig.tEndMargin)
+        OR (stPreviousConfig.tMaxRunTime <> stConfig.tMaxRunTime)
+        OR (stPreviousConfig.bCalibrated <> stConfig.bCalibrated)
+        OR (stPreviousConfig.bUseOpenCalibration <> stConfig.bUseOpenCalibration)
+        OR (stPreviousConfig.bUseCloseCalibration <> stConfig.bUseCloseCalibration)
+        OR (stPreviousConfig.nOpenPointCount <> stConfig.nOpenPointCount)
+        OR (stPreviousConfig.nClosePointCount <> stConfig.nClosePointCount);
+    FOR i := 1 TO 5 DO
+        bChanged := bChanged
+            OR (stPreviousConfig.aOpenPoints[i].fPosition <> stConfig.aOpenPoints[i].fPosition)
+            OR (stPreviousConfig.aOpenPoints[i].tElapsed <> stConfig.aOpenPoints[i].tElapsed)
+            OR (stPreviousConfig.aClosePoints[i].fPosition <> stConfig.aClosePoints[i].fPosition)
+            OR (stPreviousConfig.aClosePoints[i].tElapsed <> stConfig.aClosePoints[i].tElapsed);
+    END_FOR
+END_IF
+IF bChanged THEN
+    bActive := FALSE;
+    stStatus.bPositionKnown := FALSE;
+    stPreviousConfig := stConfig;
+END_IF
+
+bConfigValid := ValidateConfig();
+IF NOT bConfigValid THEN
+    IF nFault <> 2 THEN nFault := 1; END_IF
+ELSIF (nFault = 1) OR (nFault = 3) THEN
+    nFault := 0;
+END_IF
+IF ((fCycleMs <= 0.0) OR (fCycleMs > 100.0)) AND (nFault <> 2) THEN nFault := 3; END_IF
+
+// Startup-held buttons and simultaneous presses require full release.
+IF NOT bInitialized THEN
+    bPrevUp := bButtonUp;
+    bPrevDown := bButtonDown;
+    bButtonsArmed := NOT bButtonUp AND NOT bButtonDown;
+    bInitialized := TRUE;
+END_IF
+IF NOT bHasButtons THEN
+    bBothHeld := FALSE;
+    bLocalPress := FALSE;
+    bWaitForRelease := FALSE;
+ELSE
+    bBothHeld := bButtonUp AND bButtonDown;
+    IF NOT bButtonUp AND NOT bButtonDown THEN
+        bButtonsArmed := TRUE;
+        bWaitForRelease := FALSE;
+    END_IF
+    bLocalPress := bButtonsArmed AND NOT bWaitForRelease
+        AND ((bButtonUp AND NOT bPrevUp) OR (bButtonDown AND NOT bPrevDown));
+    IF bBothHeld THEN bWaitForRelease := TRUE; END_IF
+END_IF
+bPrevUp := bButtonUp;
+bPrevDown := bButtonDown;
+
+bStopRequested := stCommand.bExecute AND (stCommand.eAction = E_ShutterAction.Stop);
+bStartRequested := FALSE;
+IF bBothHeld OR bWaitForRelease THEN
+    bStopRequested := TRUE;
+ELSIF bLocalPress THEN
+    IF bActive OR fbTimedService.bActive OR bPreviousPowered THEN
+        bStopRequested := TRUE;
+    ELSE
+        bStartRequested := TRUE;
+        bRequestedOpening := bButtonUp;
+        IF bButtonUp THEN fRequestedTarget := 100.0; ELSE fRequestedTarget := 0.0; END_IF
+    END_IF
+ELSIF stCommand.bExecute AND NOT bStopRequested AND NOT fbTimedService.bActive THEN
+    CASE stCommand.eAction OF
+        E_ShutterAction.Open:
+            bStartRequested := TRUE;
+            bRequestedOpening := TRUE;
+            fRequestedTarget := 100.0;
+        E_ShutterAction.Close:
+            bStartRequested := TRUE;
+            bRequestedOpening := FALSE;
+            fRequestedTarget := 0.0;
+        E_ShutterAction.SetPosition:
+            // Conjunction also rejects NaN.
+            IF stStatus.bPositionKnown AND (stCommand.fPosition >= 0.0) AND (stCommand.fPosition <= 100.0) THEN
+                fRequestedTarget := stCommand.fPosition;
+                bRequestedOpening := fRequestedTarget > stStatus.fPosition;
+                IF ABS(fRequestedTarget - stStatus.fPosition) < 0.001 THEN
+                    bStopRequested := TRUE;
+                ELSE
+                    bStartRequested := TRUE;
+                END_IF
+            END_IF
+    END_CASE
+END_IF
+IF NOT bEnabled OR NOT bConfigValid OR (nFault <> 0) OR bStopRequested THEN
+    bActive := FALSE;
+    bStartRequested := FALSE;
+END_IF
+IF NOT bEnabled THEN
+    // An operator disable resets a run-time fault, but cannot resume movement.
+    IF nFault = 2 THEN nFault := 0; END_IF
+END_IF
+
+IF bStartRequested THEN
+    // Absolute duplicates do not extend an in-progress reference or its safety budget.
+    IF NOT bActive OR (bOpening <> bRequestedOpening) OR (ABS(fTarget - fRequestedTarget) > 0.001) THEN
+        bOpening := bRequestedOpening;
+        fTarget := fRequestedTarget;
+        bReferencing := NOT stStatus.bPositionKnown;
+        IF bOpening THEN fFullMs := TIME_TO_LREAL(stConfig.tOpenTime);
+        ELSE fFullMs := TIME_TO_LREAL(stConfig.tCloseTime); END_IF
+        IF bReferencing THEN
+            fCoordinateMs := 0.0;
+            fGoalCoordinateMs := fFullMs;
+        ELSE
+            fCoordinateMs := PositionTime(fPosition := stStatus.fPosition, bForOpening := bOpening);
+            fGoalCoordinateMs := PositionTime(fPosition := fTarget, bForOpening := bOpening);
+        END_IF
+        fRemainingMs := MAX(0.0, fGoalCoordinateMs - fCoordinateMs);
+        IF (fTarget = 0.0) OR (fTarget = 100.0) THEN
+            fRemainingMs := fRemainingMs + TIME_TO_LREAL(stConfig.tEndMargin);
+        END_IF
+        bActive := fRemainingMs > 0.0;
+    END_IF
+END_IF
+
+// Service can bypass absent position calibration, never disable/fault/STOP/interlocks.
+// Only LOCAL explicitly opts in. PROD keeps the default FALSE.
+tServiceReverseDelay := stConfig.tReverseDelay;
+IF tServiceReverseDelay = T#0MS THEN tServiceReverseDelay := T#500MS; END_IF
+stStatus.bServiceEnabled := bEnabled AND bAllowTimedService AND bServiceTransportReady
+    AND NOT bActive AND (nFault <> 2) AND (nFault <> 3)
+    AND (tServiceReverseDelay >= T#50MS) AND (tServiceReverseDelay <= T#10S)
+    AND NOT (bHasButtons AND (bButtonUp OR bButtonDown));
+fbTimedService(
+    stCommand := stCommand,
+    bReset := FALSE,
+    bAllowed := stStatus.bServiceEnabled,
+    bCanStart := NOT bActive AND NOT bPreviousPowered AND NOT bLocalPress,
+    bStop := bStopRequested OR (bChanged AND fbTimedService.bActive),
+    nNowMs := nServiceNowMs,
+    bHadDirection := bHadDirection,
+    bRestartInhibit := bRestartInhibit,
+    bLastOpening := bLastOpening,
+    nLastPoweredAtMs := nLastPoweredAtMs,
+    tReverseDelay := tServiceReverseDelay
+);
+stStatus.bServiceActive := fbTimedService.bActive;
+stStatus.tServiceElapsed := fbTimedService.tElapsed;
+stStatus.tServiceRemaining := fbTimedService.tRemaining;
+stStatus.tServiceLastElapsed := fbTimedService.tLastElapsed;
+stStatus.sServiceFinishReason := fbTimedService.sFinishReason;
+IF fbTimedService.bActive THEN stStatus.bPositionKnown := FALSE; END_IF
+
+IF bActive THEN
+    // Last physical direction is remembered across STOP and disable.
+    IF (bRestartInhibit OR (bHadDirection AND (bLastOpening <> bOpening)))
+        AND (fOffMs < TIME_TO_LREAL(stConfig.tReverseDelay)) THEN
+        stStatus.eMotion := E_ShutterMotion.Waiting;
+    ELSE
+        bUpRelay := bOpening;
+        bDownRelay := NOT bOpening;
+        bHadDirection := TRUE;
+        bRestartInhibit := FALSE;
+        bLastOpening := bOpening;
+        IF bOpening THEN stStatus.eMotion := E_ShutterMotion.Opening;
+        ELSE stStatus.eMotion := E_ShutterMotion.Closing; END_IF
+    END_IF
+ELSIF fbTimedService.bActive THEN
+    bUpRelay := fbTimedService.bUpRelay;
+    bDownRelay := fbTimedService.bDownRelay;
+    IF bUpRelay OR bDownRelay THEN
+        bHadDirection := TRUE;
+        bRestartInhibit := FALSE;
+        bLastOpening := bUpRelay;
+        IF bUpRelay THEN stStatus.eMotion := E_ShutterMotion.Opening;
+        ELSE stStatus.eMotion := E_ShutterMotion.Closing; END_IF
+    ELSE stStatus.eMotion := E_ShutterMotion.Waiting; END_IF
+ELSE
+    stStatus.eMotion := E_ShutterMotion.Stopped;
+END_IF
+stStatus.nFault := nFault;
+stStatus.bFault := (nFault <> 0) AND NOT ((nFault = 1) AND fbTimedService.bActive);
+IF stStatus.bFault THEN stStatus.eMotion := E_ShutterMotion.Fault; END_IF]]></ST></Implementation>
+    <Method Name="ValidateConfig" Id="{74AE2330-AF38-4330-A0DF-65C90DE57CE5}">
+      <Declaration><![CDATA[METHOD PUBLIC ValidateConfig : BOOL
+VAR
+    n : INT;
+    lastPosition : LREAL;
+    lastElapsed : LREAL;
+    point : ST_ShutterCalibrationPoint;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[ValidateConfig := FALSE;
+IF NOT stConfig.bCalibrated
+    OR (stConfig.tOpenTime < T#100MS) OR (stConfig.tOpenTime > T#120S)
+    OR (stConfig.tCloseTime < T#100MS) OR (stConfig.tCloseTime > T#120S)
+    OR (stConfig.tMaxRunTime > T#300S) OR (stConfig.tMaxRunTime = T#0MS)
+    OR (stConfig.tEndMargin > T#10S)
+    OR (stConfig.tReverseDelay < T#50MS) OR (stConfig.tReverseDelay > T#10S)
+    OR (stConfig.nOpenPointCount > 5) OR (stConfig.nClosePointCount > 5) THEN RETURN; END_IF
+IF (TIME_TO_LREAL(stConfig.tOpenTime) + TIME_TO_LREAL(stConfig.tEndMargin) > TIME_TO_LREAL(stConfig.tMaxRunTime))
+    OR (TIME_TO_LREAL(stConfig.tCloseTime) + TIME_TO_LREAL(stConfig.tEndMargin) > TIME_TO_LREAL(stConfig.tMaxRunTime)) THEN RETURN; END_IF
+lastPosition := 0.0;
+lastElapsed := 0.0;
+IF stConfig.bUseOpenCalibration THEN
+    FOR n := 1 TO stConfig.nOpenPointCount DO
+        point := stConfig.aOpenPoints[n];
+        IF NOT ((point.fPosition > lastPosition) AND (point.fPosition < 100.0)
+            AND (TIME_TO_LREAL(point.tElapsed) > lastElapsed)
+            AND (point.tElapsed < stConfig.tOpenTime)) THEN RETURN; END_IF
+        lastPosition := point.fPosition;
+        lastElapsed := TIME_TO_LREAL(point.tElapsed);
+    END_FOR
+END_IF
+lastPosition := 100.0;
+lastElapsed := 0.0;
+IF stConfig.bUseCloseCalibration THEN
+    FOR n := 1 TO stConfig.nClosePointCount DO
+        point := stConfig.aClosePoints[n];
+        IF NOT ((point.fPosition < lastPosition) AND (point.fPosition > 0.0)
+            AND (TIME_TO_LREAL(point.tElapsed) > lastElapsed)
+            AND (point.tElapsed < stConfig.tCloseTime)) THEN RETURN; END_IF
+        lastPosition := point.fPosition;
+        lastElapsed := TIME_TO_LREAL(point.tElapsed);
+    END_FOR
+END_IF
+ValidateConfig := TRUE;]]></ST></Implementation>
+    </Method>
+    <Method Name="PositionTime" Id="{74AE2330-AF38-4330-A0DF-65C90DE57CE6}">
+      <Declaration><![CDATA[METHOD PRIVATE PositionTime : LREAL
+VAR_INPUT
+    fPosition : LREAL;
+    bForOpening : BOOL;
+END_VAR
+VAR
+    n : INT;
+    count : INT;
+    progress : LREAL;
+    leftProgress : LREAL;
+    rightProgress : LREAL;
+    leftTime : LREAL;
+    rightTime : LREAL;
+    total : LREAL;
+    point : ST_ShutterCalibrationPoint;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[IF bForOpening THEN
+    progress := fPosition;
+    total := TIME_TO_LREAL(stConfig.tOpenTime);
+    IF stConfig.bUseOpenCalibration THEN count := stConfig.nOpenPointCount; ELSE count := 0; END_IF
+ELSE
+    progress := 100.0 - fPosition;
+    total := TIME_TO_LREAL(stConfig.tCloseTime);
+    IF stConfig.bUseCloseCalibration THEN count := stConfig.nClosePointCount; ELSE count := 0; END_IF
+END_IF
+leftProgress := 0.0;
+leftTime := 0.0;
+FOR n := 1 TO count + 1 DO
+    IF n <= count THEN
+        IF bForOpening THEN point := stConfig.aOpenPoints[n]; rightProgress := point.fPosition;
+        ELSE point := stConfig.aClosePoints[n]; rightProgress := 100.0 - point.fPosition; END_IF
+        rightTime := TIME_TO_LREAL(point.tElapsed);
+    ELSE
+        rightProgress := 100.0;
+        rightTime := total;
+    END_IF
+    IF progress <= rightProgress THEN
+        PositionTime := leftTime + (progress - leftProgress) * (rightTime - leftTime) / (rightProgress - leftProgress);
+        RETURN;
+    END_IF
+    leftProgress := rightProgress;
+    leftTime := rightTime;
+END_FOR
+PositionTime := total;]]></ST></Implementation>
+    </Method>
+    <Method Name="TimePosition" Id="{74AE2330-AF38-4330-A0DF-65C90DE57CE7}">
+      <Declaration><![CDATA[METHOD PRIVATE TimePosition : LREAL
+VAR_INPUT
+    fElapsedMs : LREAL;
+    bForOpening : BOOL;
+END_VAR
+VAR
+    n : INT;
+    count : INT;
+    progress : LREAL;
+    leftProgress : LREAL;
+    rightProgress : LREAL;
+    leftTime : LREAL;
+    rightTime : LREAL;
+    total : LREAL;
+    point : ST_ShutterCalibrationPoint;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[IF bForOpening THEN
+    total := TIME_TO_LREAL(stConfig.tOpenTime);
+    IF stConfig.bUseOpenCalibration THEN count := stConfig.nOpenPointCount; ELSE count := 0; END_IF
+ELSE
+    total := TIME_TO_LREAL(stConfig.tCloseTime);
+    IF stConfig.bUseCloseCalibration THEN count := stConfig.nClosePointCount; ELSE count := 0; END_IF
+END_IF
+leftProgress := 0.0;
+leftTime := 0.0;
+progress := 100.0;
+FOR n := 1 TO count + 1 DO
+    IF n <= count THEN
+        IF bForOpening THEN point := stConfig.aOpenPoints[n]; rightProgress := point.fPosition;
+        ELSE point := stConfig.aClosePoints[n]; rightProgress := 100.0 - point.fPosition; END_IF
+        rightTime := TIME_TO_LREAL(point.tElapsed);
+    ELSE
+        rightProgress := 100.0;
+        rightTime := total;
+    END_IF
+    IF fElapsedMs <= rightTime THEN
+        progress := leftProgress + (fElapsedMs - leftTime) * (rightProgress - leftProgress) / (rightTime - leftTime);
+        EXIT;
+    END_IF
+    leftProgress := rightProgress;
+    leftTime := rightTime;
+END_FOR
+progress := LIMIT(0.0, progress, 100.0);
+IF bForOpening THEN TimePosition := progress; ELSE TimePosition := 100.0 - progress; END_IF]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

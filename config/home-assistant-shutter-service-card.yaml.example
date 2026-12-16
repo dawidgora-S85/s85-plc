@@ -1,0 +1,46 @@
+# Lovelace dashboard snippet. Paste the card into a manual card editor.
+type: vertical-stack
+cards:
+  - type: entities
+    title: LOCAL (TEST) - Roleta warsztat
+    entities:
+      - entity: input_select.shutter_service_target
+        name: Roleta
+      - entity: input_select.shutter_service_direction
+        name: Kierunek
+      - entity: input_number.shutter_service_duration
+        name: Czas ruchu (s)
+  - type: conditional
+    conditions:
+      - entity: binary_sensor.roleta_warsztat_mozna_uruchomic
+        state: "on"
+    card:
+      type: button
+      name: START (LOCAL TEST)
+      icon: mdi:play
+      tap_action:
+        action: call-service
+        service: script.shutter_service_start
+        confirmation:
+          text: "Potwierdź START. Upewnij się, że obszar jest bezpieczny."
+  - type: conditional
+    conditions:
+      - entity: binary_sensor.roleta_warsztat_mozna_uruchomic
+        state_not: "on"
+    card:
+      type: markdown
+      content: >-
+        Sterowanie niedostępne. Roleta jest zajęta lub jej stan jest niedostępny.
+  - type: button
+    name: STOP
+    icon: mdi:stop
+    tap_action:
+      action: call-service
+      service: script.shutter_service_stop
+  - type: entities
+    entities:
+      - entity: binary_sensor.roleta_warsztat_zajeta
+        name: Zajęta
+  - type: markdown
+    content: >-
+      TEST/symulacja nie zapewnia fizycznego sprzężenia zwrotnego rolety.

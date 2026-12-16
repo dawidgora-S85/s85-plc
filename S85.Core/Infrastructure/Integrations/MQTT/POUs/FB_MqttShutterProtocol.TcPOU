@@ -1,0 +1,568 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_MqttShutterProtocol" Id="{3574f3e5-c5bb-4a2d-b7c1-eab79aa544ae}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_MqttShutterProtocol
+VAR_OUTPUT
+    sTopic : STRING(255);
+    sPayload : STRING(2047);
+END_VAR
+VAR
+    bTestNamespace : BOOL;
+    sCommandTopic : STRING(255);
+    sPositionTopic : STRING(255);
+    sOpenTimeTopic : STRING(255);
+    sCloseTimeTopic : STRING(255);
+    sSaveTopic : STRING(255);
+    sDigit : STRING(1);
+    nValue : DINT;
+    nIndex : INT;
+    bPending : BOOL;
+    bCalibrationPending : BOOL;
+    bCalibrationOpenSet : BOOL;
+    bCalibrationCloseSet : BOOL;
+    tPendingOpenTime : TIME;
+    tPendingCloseTime : TIME;
+    stCommand : ST_ShutterCommand;
+    stCalibration : ST_ShutterCalibrationCommand;
+    sStateTopic : STRING(255);
+    sAvailabilityTopic : STRING(255);
+    sNamespace : STRING(16);
+    sIdentity : STRING(64);
+    sState : STRING(16);
+    sPosition : STRING(8);
+    sOpenSeconds : STRING(8);
+    sCloseSeconds : STRING(8);
+    sOpenFraction : STRING(3);
+    sCloseFraction : STRING(3);
+    sFault : STRING(5);
+    sCalibrationValid : STRING(5);
+    sSaveState : STRING(16);
+    bPayloadValid : BOOL;
+    fbService : FB_MqttShutterService;
+    stServiceSnapshot : ST_MqttShutterSnapshot;
+    sServiceTopic : STRING(255);
+    nPublishedServiceClockMs : ULINT;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[]]></ST></Implementation>
+    <Method Name="Configure" Id="{005ace6c-9c52-41bd-b464-68b6416ea0e9}">
+      <Declaration><![CDATA[METHOD PUBLIC Configure
+VAR_INPUT
+    bTest : BOOL;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[bTestNamespace := bTest;
+IF bTest THEN
+    sNamespace := 's85_test';
+    sStateTopic := 's85/test/locations/H.01-09/shutters/main/state';
+    sAvailabilityTopic := 's85/test/availability';
+ELSE
+    sNamespace := 's85';
+    sStateTopic := 's85/locations/H.01-09/shutters/main/state';
+    sAvailabilityTopic := 's85/locations/availability';
+END_IF
+sIdentity := CONCAT(sNamespace, '_workshop_shutter');
+IF bTest THEN
+    sCommandTopic := 's85/test/locations/H.01-09/shutters/main';
+    sPositionTopic := 's85/test/locations/H.01-09/shutters/main/set_position';
+    sOpenTimeTopic := 's85/test/locations/H.01-09/shutters/main/open_seconds';
+    sCloseTimeTopic := 's85/test/locations/H.01-09/shutters/main/close_seconds';
+    sSaveTopic := 's85/test/locations/H.01-09/shutters/main/save_calibration';
+ELSE
+    sCommandTopic := 's85/locations/H.01-09/shutters/main';
+    sPositionTopic := 's85/locations/H.01-09/shutters/main/set_position';
+    sOpenTimeTopic := 's85/locations/H.01-09/shutters/main/open_seconds';
+    sCloseTimeTopic := 's85/locations/H.01-09/shutters/main/close_seconds';
+    sSaveTopic := 's85/locations/H.01-09/shutters/main/save_calibration';
+END_IF
+sServiceTopic := CONCAT(sCommandTopic, '/service');]]></ST></Implementation>
+    </Method>
+    <Method Name="TickService" Id="{6C0129CD-6F17-4CE7-B362-2B0316EC4950}">
+      <Declaration><![CDATA[METHOD PUBLIC TickService
+VAR_INPUT
+    nClockMs : ULINT;
+    bTransportReady : BOOL;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[IF bTestNamespace THEN nPublishedServiceClockMs := nClockMs;
+ELSE nPublishedServiceClockMs := 0; END_IF
+fbService.Tick(nClockMs := nClockMs,
+    bEnabled := bTestNamespace AND bTransportReady,
+    nSessionSeed := F_GetSystemTime());]]></ST></Implementation>
+    </Method>
+    <Method Name="SetServiceSnapshot" Id="{6C0129CD-6F17-4CE7-B362-2B0316EC4951}">
+      <Declaration><![CDATA[METHOD PUBLIC SetServiceSnapshot
+VAR_INPUT
+    stSnapshot : ST_MqttShutterSnapshot;
+END_VAR
+VAR
+    bWasBusy : BOOL;
+    bNowBusy : BOOL;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[bWasBusy := stServiceSnapshot.bServiceActive
+    OR (stServiceSnapshot.sMotion = 'opening') OR (stServiceSnapshot.sMotion = 'closing')
+    OR (stServiceSnapshot.sMotion = 'waiting');
+bNowBusy := stSnapshot.bServiceActive OR (stSnapshot.sMotion = 'opening')
+    OR (stSnapshot.sMotion = 'closing') OR (stSnapshot.sMotion = 'waiting');
+IF (bWasBusy <> bNowBusy) OR (stServiceSnapshot.bServiceEnabled <> stSnapshot.bServiceEnabled) THEN
+    fbService.Reset();
+END_IF
+stServiceSnapshot := stSnapshot;]]></ST></Implementation>
+    </Method>
+    <Method Name="InvalidateServiceSession" Id="{6C0129CD-6F17-4CE7-B362-2B0316EC4954}">
+      <Declaration><![CDATA[METHOD PUBLIC InvalidateServiceSession]]></Declaration>
+      <Implementation><ST><![CDATA[fbService.Reset();]]></ST></Implementation>
+    </Method>
+    <Method Name="GetServiceTopic" Id="{6C0129CD-6F17-4CE7-B362-2B0316EC4952}">
+      <Declaration><![CDATA[METHOD PUBLIC GetServiceTopic : STRING(255)]]></Declaration>
+      <Implementation><ST><![CDATA[GetServiceTopic := sServiceTopic;]]></ST></Implementation>
+    </Method>
+    <Method Name="ParseSeconds" Id="{30181b04-c5ad-4739-8f2f-4e16c58e50d8}">
+      <Declaration><![CDATA[METHOD PUBLIC ParseSeconds : BOOL
+VAR_INPUT
+    sText : STRING(127);
+END_VAR
+VAR_OUTPUT
+    tValue : TIME;
+END_VAR
+VAR
+    nWholeSeconds : DINT;
+    nFraction : DINT;
+    nFractionDigits : DINT;
+    nDotCount : DINT;
+    nCharacter : DINT;
+    sCharacter : STRING(1);
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[ParseSeconds := FALSE;
+tValue := T#0S;
+nWholeSeconds := 0;
+nFraction := 0;
+nFractionDigits := 0;
+nDotCount := 0;
+IF (LEN(sText) = 0) OR (LEN(sText) > 7) THEN RETURN; END_IF
+FOR nIndex := 1 TO LEN(sText) DO
+    sCharacter := MID(sText, 1, nIndex);
+    IF sCharacter = '.' THEN
+        nDotCount := nDotCount + 1;
+        IF (nDotCount > 1) OR (nIndex = 1) OR (nIndex = LEN(sText)) THEN RETURN; END_IF
+    ELSE
+        IF (sCharacter < '0') OR (sCharacter > '9') THEN RETURN; END_IF
+        nCharacter := STRING_TO_DINT(sCharacter);
+        IF nDotCount = 0 THEN
+            nWholeSeconds := (nWholeSeconds * 10) + nCharacter;
+            IF nWholeSeconds > 120 THEN RETURN; END_IF
+        ELSE
+            nFractionDigits := nFractionDigits + 1;
+            IF nFractionDigits > 3 THEN RETURN; END_IF
+            nFraction := (nFraction * 10) + nCharacter;
+        END_IF
+    END_IF
+END_FOR
+IF nWholeSeconds < 1 THEN RETURN; END_IF
+CASE nFractionDigits OF
+    0: nFraction := 0;
+    1: nFraction := nFraction * 100;
+    2: nFraction := nFraction * 10;
+END_CASE
+IF (nWholeSeconds = 120) AND (nFraction > 0) THEN RETURN; END_IF
+tValue := DINT_TO_TIME((nWholeSeconds * 1000) + nFraction);
+ParseSeconds := TRUE;]]></ST></Implementation>
+    </Method>
+    <Method Name="GetCommandTopic" Id="{2c6294a3-4fdb-4c0a-b915-566246870bfd}">
+      <Declaration><![CDATA[METHOD PUBLIC GetCommandTopic : STRING(255)]]></Declaration>
+      <Implementation><ST><![CDATA[GetCommandTopic := sCommandTopic;]]></ST></Implementation>
+    </Method>
+    <Method Name="GetPositionTopic" Id="{9e0db78a-bc6d-41bb-b431-79738896970d}">
+      <Declaration><![CDATA[METHOD PUBLIC GetPositionTopic : STRING(255)]]></Declaration>
+      <Implementation><ST><![CDATA[GetPositionTopic := sPositionTopic;]]></ST></Implementation>
+    </Method>
+    <Method Name="GetOpenTimeTopic" Id="{a74efc62-9bdd-4a24-8144-539fd57f4e3b}">
+      <Declaration><![CDATA[METHOD PUBLIC GetOpenTimeTopic : STRING(255)]]></Declaration>
+      <Implementation><ST><![CDATA[GetOpenTimeTopic := sOpenTimeTopic;]]></ST></Implementation>
+    </Method>
+    <Method Name="GetCloseTimeTopic" Id="{da32e3b1-65b6-4810-b917-9236df8056fb}">
+      <Declaration><![CDATA[METHOD PUBLIC GetCloseTimeTopic : STRING(255)]]></Declaration>
+      <Implementation><ST><![CDATA[GetCloseTimeTopic := sCloseTimeTopic;]]></ST></Implementation>
+    </Method>
+    <Method Name="GetSaveTopic" Id="{7d7e4197-530b-4c6e-84b8-2e95643e44c5}">
+      <Declaration><![CDATA[METHOD PUBLIC GetSaveTopic : STRING(255)]]></Declaration>
+      <Implementation><ST><![CDATA[GetSaveTopic := sSaveTopic;]]></ST></Implementation>
+    </Method>
+    <Method Name="GetSubscriptionTopic" Id="{dc9a81bc-b7ca-4aac-b123-6c47bde85a9a}">
+      <Declaration><![CDATA[METHOD PUBLIC GetSubscriptionTopic : STRING(255)
+VAR_INPUT
+    nIndex : UINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[CASE nIndex OF
+    1: GetSubscriptionTopic := sCommandTopic;
+    2: GetSubscriptionTopic := sPositionTopic;
+    3: GetSubscriptionTopic := sOpenTimeTopic;
+    4: GetSubscriptionTopic := sCloseTimeTopic;
+    5: GetSubscriptionTopic := sSaveTopic;
+    6: IF bTestNamespace THEN GetSubscriptionTopic := sServiceTopic; ELSE GetSubscriptionTopic := ''; END_IF
+    ELSE GetSubscriptionTopic := '';
+END_CASE]]></ST></Implementation>
+    </Method>
+    <Method Name="BuildDiscovery" Id="{706c703a-dcd0-46c9-8829-6d4256481f85}">
+      <Declaration><![CDATA[METHOD PUBLIC BuildDiscovery : BOOL
+VAR_INPUT
+    nIndex : UINT;
+    bPositionKnown : BOOL := FALSE;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[BuildDiscovery := FALSE;
+sTopic := '';
+sPayload := '';
+bPayloadValid := TRUE;
+IF (nIndex < 1) OR (nIndex > 4) THEN RETURN; END_IF
+CASE nIndex OF
+    1:
+        sTopic := CONCAT(CONCAT('homeassistant/cover/', sNamespace), '/workshop_shutter/config');
+        sPayload := '{"name":null,"unique_id":"';
+        AppendPayload(sPart := sIdentity);
+        AppendPayload(sPart := '_cover","device_class":"shutter","optimistic":false,"qos":1,"retain":false,"command_topic":"');
+        AppendPayload(sPart := sCommandTopic);
+        IF bPositionKnown THEN
+            AppendPayload(sPart := '","set_position_topic":"');
+            AppendPayload(sPart := sPositionTopic);
+            AppendPayload(sPart := '","position_topic":"');
+            AppendPayload(sPart := sStateTopic);
+            AppendPayload(sPart := '","position_template":"{{ value_json.position }}');
+        END_IF
+        AppendPayload(sPart := '","state_topic":"');
+        AppendPayload(sPart := sStateTopic);
+        AppendPayload(sPart := '","state_open":"open","state_closed":"closed","value_template":"{{ value_json.state }}","json_attributes_topic":"');
+        AppendPayload(sPart := sStateTopic);
+        AppendPayload(sPart := '","availability_topic":"');
+        AppendPayload(sPart := sAvailabilityTopic);
+        AppendDevice();
+    2, 3:
+        IF nIndex = 2 THEN
+            sTopic := CONCAT(CONCAT('homeassistant/number/', sNamespace), '/workshop_shutter_open_seconds/config');
+            sPayload := '{"name":"Czas otwierania","unique_id":"';
+            AppendPayload(sPart := sIdentity);
+            AppendPayload(sPart := '_open_seconds","command_topic":"');
+            AppendPayload(sPart := sOpenTimeTopic);
+            AppendPayload(sPart := '","state_topic":"');
+            AppendPayload(sPart := sStateTopic);
+            AppendPayload(sPart := '","value_template":"{{ value_json.open_seconds }}","min":1,"max":120,"step":0.001,"mode":"box","availability_topic":"');
+        ELSE
+            sTopic := CONCAT(CONCAT('homeassistant/number/', sNamespace), '/workshop_shutter_close_seconds/config');
+            sPayload := '{"name":"Czas zamykania","unique_id":"';
+            AppendPayload(sPart := sIdentity);
+            AppendPayload(sPart := '_close_seconds","command_topic":"');
+            AppendPayload(sPart := sCloseTimeTopic);
+            AppendPayload(sPart := '","state_topic":"');
+            AppendPayload(sPart := sStateTopic);
+            AppendPayload(sPart := '","value_template":"{{ value_json.close_seconds }}","min":1,"max":120,"step":0.001,"mode":"box","availability_topic":"');
+        END_IF
+        AppendPayload(sPart := sAvailabilityTopic);
+        AppendPayload(sPart := '","unit_of_measurement":"s","entity_category":"config","qos":1,"retain":false');
+        AppendDevice(bCloseString := FALSE);
+    4:
+        sTopic := CONCAT(CONCAT('homeassistant/button/', sNamespace), '/workshop_shutter_save_calibration/config');
+        sPayload := '{"name":"Zapisz kalibracje","unique_id":"';
+        AppendPayload(sPart := sIdentity);
+        AppendPayload(sPart := '_save_calibration","entity_category":"config","qos":1,"retain":false,"command_topic":"');
+        AppendPayload(sPart := sSaveTopic);
+        AppendPayload(sPart := '","payload_press":"PRESS","availability_topic":"');
+        AppendPayload(sPart := sAvailabilityTopic);
+        AppendDevice();
+END_CASE
+BuildDiscovery := bPayloadValid;]]></ST></Implementation>
+    </Method>
+    <Method Name="BuildState" Id="{fdbe5cd6-a04d-46a1-b025-d57a7b575c66}">
+      <Declaration><![CDATA[METHOD PUBLIC BuildState : BOOL
+VAR_INPUT
+    stSnapshot : ST_MqttShutterSnapshot;
+END_VAR
+VAR
+    nOpenMillis : DINT;
+    nCloseMillis : DINT;
+    nOpenWhole : DINT;
+    nCloseWhole : DINT;
+    nOpenRemainder : DINT;
+    nCloseRemainder : DINT;
+    tStateOpenTime : TIME;
+    tStateCloseTime : TIME;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[BuildState := FALSE;
+sTopic := sStateTopic;
+sPayload := '';
+bPayloadValid := TRUE;
+IF NOT stSnapshot.bEnabled THEN RETURN; END_IF
+SeedCalibration(stSnapshot := stSnapshot);
+IF stSnapshot.sMotion = 'opening' THEN sState := 'opening';
+ELSIF stSnapshot.sMotion = 'closing' THEN sState := 'closing';
+ELSE sState := 'stopped'; END_IF
+IF NOT stSnapshot.bPositionKnown AND (sState = 'stopped') THEN
+    sState := 'None';
+ELSIF (sState = 'stopped') AND stSnapshot.bPositionKnown AND (stSnapshot.fPosition <= 0.0) THEN
+    sState := 'closed';
+ELSIF (sState = 'stopped') AND stSnapshot.bPositionKnown AND (stSnapshot.fPosition >= 100.0) THEN
+    sState := 'open';
+END_IF
+IF stSnapshot.bPositionKnown THEN
+    IF NOT ((stSnapshot.fPosition >= 0.0) AND (stSnapshot.fPosition <= 100.0)) THEN RETURN; END_IF
+    sPosition := INT_TO_STRING(LREAL_TO_INT(stSnapshot.fPosition));
+ELSE
+    sPosition := 'null';
+END_IF
+IF bCalibrationOpenSet THEN tStateOpenTime := tPendingOpenTime; ELSE tStateOpenTime := stSnapshot.tOpenTime; END_IF
+IF bCalibrationCloseSet THEN tStateCloseTime := tPendingCloseTime; ELSE tStateCloseTime := stSnapshot.tCloseTime; END_IF
+// Corrupt/uninitialized active settings must not create invalid JSON numbers.
+IF tStateOpenTime > T#120S THEN tStateOpenTime := T#0MS; END_IF
+IF tStateCloseTime > T#120S THEN tStateCloseTime := T#0MS; END_IF
+nOpenMillis := TIME_TO_DINT(tStateOpenTime);
+nCloseMillis := TIME_TO_DINT(tStateCloseTime);
+nOpenWhole := nOpenMillis / 1000;
+nCloseWhole := nCloseMillis / 1000;
+nOpenRemainder := nOpenMillis MOD 1000;
+nCloseRemainder := nCloseMillis MOD 1000;
+CASE nOpenRemainder OF
+    0: sOpenFraction := '000';
+    1..9: sOpenFraction := CONCAT('00', DINT_TO_STRING(nOpenRemainder));
+    10..99: sOpenFraction := CONCAT('0', DINT_TO_STRING(nOpenRemainder));
+    ELSE sOpenFraction := DINT_TO_STRING(nOpenRemainder);
+END_CASE
+CASE nCloseRemainder OF
+    0: sCloseFraction := '000';
+    1..9: sCloseFraction := CONCAT('00', DINT_TO_STRING(nCloseRemainder));
+    10..99: sCloseFraction := CONCAT('0', DINT_TO_STRING(nCloseRemainder));
+    ELSE sCloseFraction := DINT_TO_STRING(nCloseRemainder);
+END_CASE
+sOpenSeconds := CONCAT(CONCAT(DINT_TO_STRING(nOpenWhole), '.'), sOpenFraction);
+sCloseSeconds := CONCAT(CONCAT(DINT_TO_STRING(nCloseWhole), '.'), sCloseFraction);
+IF stSnapshot.bFault THEN sFault := 'true'; ELSE sFault := 'false'; END_IF
+IF stSnapshot.bCalibrationValid THEN sCalibrationValid := 'true'; ELSE sCalibrationValid := 'false'; END_IF
+IF (stSnapshot.sSaveState = 'saving') OR (stSnapshot.sSaveState = 'saved')
+    OR (stSnapshot.sSaveState = 'error') OR (stSnapshot.sSaveState = 'restored')
+    OR (stSnapshot.sSaveState = 'not_saved') THEN sSaveState := stSnapshot.sSaveState;
+ELSE sSaveState := 'not_saved'; END_IF
+// The clock is first: every fresh publication is a usable bounded command window.
+sPayload := '{"service_clock_ms":';
+AppendPayload(sPart := ULINT_TO_STRING(nPublishedServiceClockMs));
+AppendPayload(sPart := ',"state":"');
+AppendPayload(sPart := sState);
+AppendPayload(sPart := '","position":');
+AppendPayload(sPart := sPosition);
+AppendPayload(sPart := ',"open_seconds":');
+AppendPayload(sPart := sOpenSeconds);
+AppendPayload(sPart := ',"close_seconds":');
+AppendPayload(sPart := sCloseSeconds);
+AppendPayload(sPart := ',"calibration_valid":');
+AppendPayload(sPart := sCalibrationValid);
+AppendPayload(sPart := ',"fault":');
+AppendPayload(sPart := sFault);
+AppendPayload(sPart := ',"save_state":"');
+AppendPayload(sPart := sSaveState);
+AppendPayload(sPart := '"');
+AppendPayload(sPart := ',"service_session":"');
+AppendPayload(sPart := fbService.sSession);
+AppendPayload(sPart := '","service_next_sequence":');
+AppendPayload(sPart := UDINT_TO_STRING(fbService.nNextSequence));
+AppendPayload(sPart := ',"service_enabled":');
+IF stSnapshot.bServiceEnabled AND bTestNamespace AND fbService.bReady THEN AppendPayload(sPart := 'true');
+ELSE AppendPayload(sPart := 'false'); END_IF
+AppendPayload(sPart := ',"service_active":');
+IF stSnapshot.bServiceActive THEN AppendPayload(sPart := 'true'); ELSE AppendPayload(sPart := 'false'); END_IF
+AppendPayload(sPart := ',"service_remaining_ms":');
+AppendServiceTiming(stSnapshot := stSnapshot);
+BuildState := bPayloadValid;]]></ST></Implementation>
+    </Method>
+    <Method Name="AppendServiceTiming" Id="{6C0129CD-6F17-4CE7-B362-2B0316EC4953}">
+      <Declaration><![CDATA[METHOD PRIVATE AppendServiceTiming
+VAR_INPUT
+    stSnapshot : ST_MqttShutterSnapshot;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[AppendPayload(sPart := UDINT_TO_STRING(TIME_TO_UDINT(stSnapshot.tServiceRemaining)));
+AppendPayload(sPart := ',"service_elapsed_ms":');
+AppendPayload(sPart := UDINT_TO_STRING(TIME_TO_UDINT(stSnapshot.tServiceElapsed)));
+AppendPayload(sPart := ',"service_last_elapsed_ms":');
+AppendPayload(sPart := UDINT_TO_STRING(TIME_TO_UDINT(stSnapshot.tServiceLastElapsed)));
+AppendPayload(sPart := ',"service_finish_reason":"');
+AppendPayload(sPart := stSnapshot.sServiceFinishReason);
+AppendPayload(sPart := '"');
+AppendPayload(sPart := ',"simulation_position":');
+IF bTestNamespace AND stSnapshot.bSimulationAvailable
+    AND (stSnapshot.fSimulatedPosition >= 0.0) AND (stSnapshot.fSimulatedPosition <= 100.0) THEN
+    AppendPayload(sPart := INT_TO_STRING(LREAL_TO_INT(stSnapshot.fSimulatedPosition)));
+ELSE AppendPayload(sPart := 'null'); END_IF
+AppendPayload(sPart := '}');
+]]></ST></Implementation>
+    </Method>
+    <Method Name="RequestReplay" Id="{4ea68c4e-e2e9-441f-9fef-1a195f33e556}">
+      <Declaration><![CDATA[METHOD PUBLIC RequestReplay]]></Declaration>
+      <Implementation><ST><![CDATA[sTopic := '';
+sPayload := '';]]></ST></Implementation>
+    </Method>
+    <Method Name="SeedCalibration" Id="{a72b6132-1c56-486a-87cc-63ca45bd1785}">
+      <Declaration><![CDATA[METHOD PUBLIC SeedCalibration
+VAR_INPUT
+    stSnapshot : ST_MqttShutterSnapshot;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[IF NOT bCalibrationOpenSet THEN
+    tPendingOpenTime := stSnapshot.tOpenTime;
+ELSIF tPendingOpenTime = stSnapshot.tOpenTime THEN
+    bCalibrationOpenSet := FALSE;
+    tPendingOpenTime := stSnapshot.tOpenTime;
+END_IF
+IF NOT bCalibrationCloseSet THEN
+    tPendingCloseTime := stSnapshot.tCloseTime;
+ELSIF tPendingCloseTime = stSnapshot.tCloseTime THEN
+    bCalibrationCloseSet := FALSE;
+    tPendingCloseTime := stSnapshot.tCloseTime;
+END_IF]]></ST></Implementation>
+    </Method>
+    <Method Name="AppendPayload" Id="{b0a1a64b-6825-4c8d-90b5-8caf19c67367}">
+      <Declaration><![CDATA[METHOD PRIVATE AppendPayload
+VAR_INPUT
+    sPart : STRING(255);
+END_VAR
+VAR
+    nCurrentLength : UDINT;
+    nPartLength : UDINT;
+    nPartIndex : UDINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[IF NOT bPayloadValid THEN RETURN; END_IF
+nCurrentLength := SIZEOF(sPayload);
+FOR nPartIndex := 0 TO SIZEOF(sPayload) - 1 DO
+    IF sPayload[nPartIndex] = 0 THEN nCurrentLength := nPartIndex; EXIT; END_IF
+END_FOR
+nPartLength := INT_TO_UDINT(LEN(sPart));
+IF nPartLength = 0 THEN RETURN; END_IF
+IF (nCurrentLength + nPartLength) >= SIZEOF(sPayload) THEN
+    bPayloadValid := FALSE;
+    RETURN;
+END_IF
+FOR nPartIndex := 0 TO nPartLength - 1 DO
+    sPayload[nCurrentLength + nPartIndex] := sPart[nPartIndex];
+END_FOR
+sPayload[nCurrentLength + nPartLength] := 0;]]></ST></Implementation>
+    </Method>
+    <Method Name="AppendDevice" Id="{7DD99985-450F-45E6-A0D4-339EFDD8FB17}">
+      <Declaration><![CDATA[METHOD PRIVATE AppendDevice
+VAR_INPUT
+    bCloseString : BOOL := TRUE;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[IF bCloseString THEN AppendPayload(sPart := '"'); END_IF
+AppendPayload(sPart := ',"device":{"identifiers":["');
+AppendPayload(sPart := sIdentity);
+AppendPayload(sPart := '"],"name":"');
+IF bTestNamespace THEN AppendPayload(sPart := 'TEST: '); END_IF
+AppendPayload(sPart := 'Warsztat - roleta","manufacturer":"S85","model":"PLC Shutter"}}');]]></ST></Implementation>
+    </Method>
+    <Method Name="Receive" Id="{f61419a6-6489-4784-9c05-3e45d7449904}">
+      <Declaration><![CDATA[METHOD PUBLIC Receive : BOOL
+VAR_INPUT
+    sTopic : STRING(255);
+    sPayload : STRING(127);
+    bEnabled : BOOL;
+    bCanReceive : BOOL;
+END_VAR
+VAR
+    stNewCommand : ST_ShutterCommand;
+    tParsed : TIME;
+    fParsed : LREAL;
+    stServiceCommand : ST_ShutterCommand;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[Receive := FALSE;
+IF NOT bEnabled OR NOT bCanReceive THEN RETURN; END_IF
+IF sTopic = sServiceTopic THEN
+    IF NOT bTestNamespace THEN RETURN; END_IF
+    IF fbService.Receive(sPayload := sPayload,
+        bCanStart := NOT bPending AND stServiceSnapshot.bServiceEnabled
+            AND NOT stServiceSnapshot.bServiceActive
+            AND (stServiceSnapshot.sMotion <> 'opening')
+            AND (stServiceSnapshot.sMotion <> 'closing')
+            AND (stServiceSnapshot.sMotion <> 'waiting'),
+        stCommand => stServiceCommand) THEN
+        stCommand := stServiceCommand;
+        bPending := TRUE;
+        Receive := TRUE;
+    END_IF
+ELSIF sTopic = sCommandTopic THEN
+    stNewCommand.bExecute := TRUE;
+    IF sPayload = 'OPEN' THEN stNewCommand.eAction := E_ShutterAction.Open;
+    ELSIF sPayload = 'CLOSE' THEN stNewCommand.eAction := E_ShutterAction.Close;
+    ELSIF sPayload = 'STOP' THEN
+        stNewCommand.eAction := E_ShutterAction.Stop;
+        fbService.Reset();
+    ELSE RETURN; END_IF
+    IF stNewCommand.eAction = E_ShutterAction.Stop THEN
+        stCommand := stNewCommand;
+        bPending := TRUE;
+    ELSIF bPending THEN
+        RETURN;
+    ELSE
+        stCommand := stNewCommand;
+        bPending := TRUE;
+    END_IF
+    Receive := TRUE;
+ELSIF sTopic = sPositionTopic THEN
+    IF (LEN(sPayload) = 0) OR (LEN(sPayload) > 3) THEN RETURN; END_IF
+    nValue := 0;
+    FOR nIndex := 1 TO LEN(sPayload) DO
+        sDigit := MID(sPayload, 1, nIndex);
+        IF (sDigit < '0') OR (sDigit > '9') THEN RETURN; END_IF
+        nValue := nValue * 10 + STRING_TO_DINT(sDigit);
+    END_FOR
+    IF nValue > 100 THEN RETURN; END_IF
+    IF bPending THEN RETURN; END_IF
+    stCommand.bExecute := TRUE;
+    stCommand.eAction := E_ShutterAction.SetPosition;
+    stCommand.fPosition := DINT_TO_LREAL(nValue);
+    bPending := TRUE;
+    Receive := TRUE;
+ELSIF sTopic = sOpenTimeTopic THEN
+    IF ParseSeconds(sText := sPayload, tValue => tParsed) AND (tParsed >= T#1S) THEN
+        tPendingOpenTime := tParsed;
+        bCalibrationOpenSet := TRUE;
+        Receive := TRUE;
+    END_IF
+ELSIF sTopic = sCloseTimeTopic THEN
+    IF ParseSeconds(sText := sPayload, tValue => tParsed) AND (tParsed >= T#1S) THEN
+        tPendingCloseTime := tParsed;
+        bCalibrationCloseSet := TRUE;
+        Receive := TRUE;
+    END_IF
+ELSIF (sTopic = sSaveTopic) AND (sPayload = 'PRESS') THEN
+    IF (tPendingOpenTime >= T#1S) AND (tPendingCloseTime >= T#1S) THEN
+        stCalibration.bExecute := TRUE;
+        stCalibration.tOpenTime := tPendingOpenTime;
+        stCalibration.tCloseTime := tPendingCloseTime;
+        bCalibrationPending := TRUE;
+        Receive := TRUE;
+    END_IF
+END_IF]]></ST></Implementation>
+    </Method>
+    <Method Name="PopCommand" Id="{9e866bae-f235-4a1f-9437-5b63fc181a0d}">
+      <Declaration><![CDATA[METHOD PUBLIC PopCommand : ST_ShutterCommand]]></Declaration>
+      <Implementation><ST><![CDATA[PopCommand.bExecute := FALSE;
+IF bPending THEN
+    PopCommand := stCommand;
+    stCommand.bExecute := FALSE;
+    bPending := FALSE;
+END_IF]]></ST></Implementation>
+    </Method>
+    <Method Name="PopCalibration" Id="{cc97cfde-4d58-4be8-8ff3-5fc4ee17c9af}">
+      <Declaration><![CDATA[METHOD PUBLIC PopCalibration : ST_ShutterCalibrationCommand]]></Declaration>
+      <Implementation><ST><![CDATA[PopCalibration.bExecute := FALSE;
+IF bCalibrationPending THEN
+    PopCalibration := stCalibration;
+    stCalibration.bExecute := FALSE;
+    bCalibrationPending := FALSE;
+END_IF]]></ST></Implementation>
+    </Method>
+    <Method Name="Reset" Id="{29e03eb8-f245-4860-af6f-76f4c4334a99}">
+      <Declaration><![CDATA[METHOD PUBLIC Reset]]></Declaration>
+      <Implementation><ST><![CDATA[bPending := FALSE;
+fbService.Reset();
+stServiceSnapshot.bServiceEnabled := FALSE;
+bCalibrationPending := FALSE;
+bCalibrationOpenSet := FALSE;
+bCalibrationCloseSet := FALSE;
+tPendingOpenTime := T#0S;
+tPendingCloseTime := T#0S;
+stCommand.bExecute := FALSE;
+stCommand.eAction := E_ShutterAction.None;
+stCalibration.bExecute := FALSE;]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

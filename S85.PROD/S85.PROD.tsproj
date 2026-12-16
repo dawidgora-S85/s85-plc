@@ -27,7 +27,7 @@
 		</System>
 		<Plc>
 			<Project GUID="{846DEC26-C073-4019-A3B8-1A7C3374AE79}" Name="S85_PROD" PrjFilePath="S85\S85_PROD.plcproj" TmcFilePath="S85\S85_PROD.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{6DF80E91-E80C-CFA9-28F3-1506D0598197}" TmcPath="S85\S85_PROD.tmc">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{CCB2BC60-0CAA-B277-EA69-0BD0C4C712D2}" TmcPath="S85\S85_PROD.tmc">
 					<Name>S85_PROD Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Vars VarGrpType="2" AreaNo="1">

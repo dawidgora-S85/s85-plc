@@ -1,0 +1,25 @@
+# Merge this block into configuration.yaml. Do not duplicate lovelace.
+# Copy the dashboard and card examples into /config/dashboards without .example.
+lovelace:
+  dashboards:
+    s85-service-tools:
+      mode: yaml
+      title: Narzędzia serwisowe
+      icon: mdi:tools
+      show_in_sidebar: true
+      require_admin: true
+      filename: dashboards/s85-service-tools.yaml
+    s85-shutter-test:
+      mode: yaml
+      title: Rolety LOCAL (TEST)
+      icon: mdi:window-shutter
+      show_in_sidebar: false
+      require_admin: true
+      filename: dashboards/s85-shutter-test.yaml
+    s85-shutter-prod:
+      mode: yaml
+      title: Rolety PROD
+      icon: mdi:window-shutter
+      show_in_sidebar: false
+      require_admin: true
+      filename: dashboards/s85-shutter-prod.yaml

@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_MqttShutterService" Id="{7e402466-ffda-44c1-a6b8-82c701384e71}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_MqttShutterService
+VAR_OUTPUT
+    sSession : STRING(32);
+    nNextSequence : UDINT := 1;
+    nNowMs : ULINT;
+    bReady : BOOL;
+END_VAR
+VAR
+    nLastClock : ULINT;
+    bHaveClock : BOOL;
+    nLastSessionSeed : ULINT;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[]]></ST></Implementation>
+    <Method Name="Reset" Id="{3066f911-09ae-4805-ae21-9996abc993d0}">
+      <Declaration><![CDATA[METHOD PUBLIC Reset]]></Declaration>
+      <Implementation><ST><![CDATA[bReady := FALSE;
+sSession := '';
+nNextSequence := 1;
+nNowMs := 0;
+nLastClock := 0;
+bHaveClock := FALSE;
+]]></ST></Implementation>
+    </Method>
+    <Method Name="Tick" Id="{44e46ea1-07a1-41e6-9139-5bbf0d7b1adc}">
+      <Declaration><![CDATA[METHOD PUBLIC Tick
+VAR_INPUT
+    nClockMs : ULINT;
+    bEnabled : BOOL;
+    nSessionSeed : ULINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[IF NOT bEnabled THEN
+    Reset();
+    RETURN;
+END_IF
+IF NOT bHaveClock THEN
+    nLastClock := nClockMs;
+    nNowMs := nClockMs;
+    bHaveClock := TRUE;
+    RETURN;
+END_IF
+IF nClockMs <= nLastClock THEN
+    bReady := FALSE;
+    sSession := '';
+    nNextSequence := 1;
+    nLastClock := nClockMs;
+    nNowMs := nClockMs;
+    RETURN;
+END_IF
+IF nClockMs > ULINT#9007199254738991 THEN Reset(); RETURN; END_IF
+nNowMs := nClockMs;
+nLastClock := nClockMs;
+bHaveClock := TRUE;
+IF NOT bReady AND (nSessionSeed <> 0) AND (nSessionSeed <> nLastSessionSeed) THEN
+    sSession := ULINT_TO_STRING(nSessionSeed);
+    nLastSessionSeed := nSessionSeed;
+    nNextSequence := 1;
+    bReady := TRUE;
+END_IF
+IF nNextSequence = 0 THEN Reset(); END_IF]]></ST></Implementation>
+    </Method>
+    <Method Name="Receive" Id="{c32a4b64-7c72-4b2b-a8c0-41790a93812a}">
+      <Declaration><![CDATA[METHOD PUBLIC Receive : BOOL
+VAR_INPUT
+    sPayload : STRING(127);
+    bCanStart : BOOL;
+END_VAR
+VAR_OUTPUT
+    stCommand : ST_ShutterCommand;
+END_VAR
+VAR
+    sToken : ARRAY[1..6] OF STRING(32);
+    sChar : STRING(1);
+    nLen : INT;
+    nI : INT;
+    nToken : INT;
+    nTokenLen : INT;
+    nValue : ULINT;
+    nSeq : ULINT;
+    nDuration : ULINT;
+    nDeadline : ULINT;
+END_VAR]]></Declaration>
+      <Implementation><ST><![CDATA[Receive := FALSE;
+stCommand.bExecute := FALSE;
+IF NOT bReady THEN RETURN; END_IF
+nLen := LEN(sPayload);
+IF (nLen < 1) OR (nLen > 127) THEN RETURN; END_IF
+FOR nI := 1 TO 6 DO sToken[nI] := ''; END_FOR
+nToken := 1;
+nTokenLen := 0;
+FOR nI := 1 TO nLen DO
+    sChar := MID(sPayload, 1, nI);
+    IF sChar = '|' THEN
+        IF (nTokenLen = 0) OR (nToken >= 6) THEN RETURN; END_IF
+        nToken := nToken + 1;
+        nTokenLen := 0;
+    ELSE
+        nTokenLen := nTokenLen + 1;
+        IF nTokenLen > 32 THEN RETURN; END_IF
+        sToken[nToken][nTokenLen - 1] := sChar[0];
+        sToken[nToken][nTokenLen] := 0;
+    END_IF
+END_FOR
+IF (nToken <> 6) OR (nTokenLen = 0) THEN RETURN; END_IF
+IF sToken[1] <> sSession THEN RETURN; END_IF
+// Parse unsigned values with digit-by-digit overflow protection.
+nValue := 0;
+    FOR nI := 1 TO LEN(sToken[2]) DO
+        sChar := MID(sToken[2], 1, nI);
+        IF (sChar < '0') OR (sChar > '9') THEN RETURN; END_IF
+        IF nValue > 429496729 THEN RETURN; END_IF
+        nValue := nValue * 10 + STRING_TO_ULINT(sChar);
+        IF nValue > 4294967294 THEN RETURN; END_IF
+END_FOR
+nSeq := nValue;
+IF nSeq <> nNextSequence THEN RETURN; END_IF
+IF (sToken[3] <> 'jog') AND (sToken[3] <> 'measure') THEN RETURN; END_IF
+IF (sToken[4] <> 'up') AND (sToken[4] <> 'down') THEN RETURN; END_IF
+nValue := 0;
+FOR nI := 1 TO LEN(sToken[5]) DO
+    sChar := MID(sToken[5], 1, nI);
+    IF (sChar < '0') OR (sChar > '9') OR (nValue > 6000) THEN RETURN; END_IF
+    nValue := nValue * 10 + STRING_TO_ULINT(sChar);
+    IF nValue > 60000 THEN RETURN; END_IF
+END_FOR
+nDuration := nValue;
+IF (nDuration < 100) OR ((sToken[3] = 'jog') AND (nDuration > 3000)) THEN RETURN; END_IF
+nValue := 0;
+FOR nI := 1 TO LEN(sToken[6]) DO
+    sChar := MID(sToken[6], 1, nI);
+    IF (sChar < '0') OR (sChar > '9') OR (nValue > 900719925474099) THEN RETURN; END_IF
+    nValue := nValue * 10 + STRING_TO_ULINT(sChar);
+    IF nValue > 9007199254740991 THEN RETURN; END_IF
+END_FOR
+nDeadline := nValue;
+IF (nDeadline < nNowMs) OR (nDeadline > nNowMs + 2000) THEN RETURN; END_IF
+IF nNextSequence >= 4294967294 THEN
+    nNextSequence := 0;
+ELSE
+    nNextSequence := nNextSequence + 1;
+END_IF
+IF NOT bCanStart THEN RETURN; END_IF
+stCommand.bExecute := TRUE;
+IF sToken[4] = 'up' THEN stCommand.eAction := E_ShutterAction.TimedUp;
+ELSE stCommand.eAction := E_ShutterAction.TimedDown; END_IF
+stCommand.tDuration := ULINT_TO_TIME(nDuration);
+stCommand.bServiceMeasurement := (sToken[3] = 'measure');
+stCommand.nStartDeadlineMs := nDeadline;
+Receive := TRUE;]]></ST></Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_ShutterCalibrationCommand" Id="{fb530929-1967-46ab-8f4b-17f05c25d3bb}">
+    <Declaration><![CDATA[TYPE ST_ShutterCalibrationCommand :
+STRUCT
+    bExecute : BOOL;
+    tOpenTime : TIME;
+    tCloseTime : TIME;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

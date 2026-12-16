@@ -10,6 +10,12 @@ VAR
     fbMqttConfigLoader : FB_MqttConfigLoader;
     fbSimulationInputs : FB_SimulationInputs;
     fbSimulationOutputs : FB_SimulationOutputs;
+    fbShutterPersistence : FB_WorkshopShutterPersistence;
+    fbShutterPlant : FB_ShutterPlant;
+    stShutterCommand : ST_ShutterCommand;
+    stShutterCalibration : ST_ShutterCalibrationCommand;
+    stShutterConfig : ST_ShutterConfig;
+    stMqttShutterSnapshot : ST_MqttShutterSnapshot;
     stInputs : ST_HomeInputs;
     stOutputs : ST_HomeOutputs;
     // Physical commissioning must verify each flag before changing it. Simulation and offline only.
@@ -18,6 +24,10 @@ VAR
     stMqttConfig : ST_MqttConfig;
     stLightCommand : ST_LightCommand;
     bHomeInitialized : BOOL;
+    bShutterConfigInitialized : BOOL;
+    nTaskIndex : DINT;
+    bFirstShutterCycle : BOOL;
+    sShutterSaveState : STRING(16) := 'not_saved';
     bMqttReady : BOOL;
     bMqttError : BOOL;
     nMqttConfigError : UDINT;
@@ -29,6 +39,9 @@ END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[fbSimulationInputs(
     bWorkshopButton := GVL_WorkshopSimulation.bButton,
+    bWorkshopShutterUpButton := GVL_WorkshopSimulation.bShutterButtonUp,
+    bWorkshopShutterDownButton := GVL_WorkshopSimulation.bShutterButtonDown,
+    bWorkshopHasShutterButtons := GVL_WorkshopSimulation.bHasShutterButtons,
     bEntrywayLowerButton := GVL_EntrywaySimulation.bLowerButton,
     bEntrywayUpperButton := GVL_EntrywaySimulation.bUpperButton,
     bHallUpperButton := GVL_HallSimulation.bUpperButton,
@@ -58,6 +71,15 @@ fbMqttConfigLoader.Cycle(
 );
     fbMqttConfigLoader.GetConfig(stResult := stMqttConfig);
 fbMqttIntegration(bTestNamespace := TRUE);
+nTaskIndex := GETCURTASKINDEXEX();
+bFirstShutterCycle := FALSE;
+IF (nTaskIndex > 0) AND (nTaskIndex <= UPPER_BOUND(_TaskInfo, 1)) THEN
+    bFirstShutterCycle := _TaskInfo[nTaskIndex].FirstCycle;
+END_IF
+IF bFirstShutterCycle THEN
+    bHomeInitialized := FALSE;
+    fbMqttIntegration.ResetAfterRestart();
+END_IF
 
 IF bHomeInitialized THEN
     fbMqttIntegration.ReceiveCycle(
@@ -65,19 +87,57 @@ IF bHomeInitialized THEN
         stConfig := stMqttConfig,
         bConfigurationReady := fbMqttConfigLoader.bReady,
         bCatalogReady := fbHome.bCatalogReady,
-        nLightCount := fbHome.nLightCount
+        nLightCount := fbHome.nLightCount,
+        bShutterEnabled := TRUE
     );
     stLightCommand := fbMqttIntegration.PopCommand();
+    stShutterCommand := fbMqttIntegration.PopShutterCommand();
+    stShutterCalibration := fbMqttIntegration.PopShutterCalibration();
 ELSE
     stLightCommand.bValid := FALSE;
+    stShutterCommand.bExecute := FALSE;
+    stShutterCalibration.bExecute := FALSE;
 END_IF
 
+IF NOT bShutterConfigInitialized THEN
+    IF GVL_WorkshopShutterPersistence.nWorkshopShutterSchema = 1 THEN
+        stShutterConfig := GVL_WorkshopShutterPersistence.stWorkshopShutterConfig;
+        IF stShutterConfig.bCalibrated THEN sShutterSaveState := 'restored'; END_IF
+    END_IF
+    bShutterConfigInitialized := TRUE;
+END_IF
+fbShutterPersistence(
+    stCurrentConfig := stShutterConfig,
+    stCalibration := stShutterCalibration,
+    bSaveRequest := GVL_WorkshopSimulation.bSaveShutterConfig OR stShutterCalibration.bExecute,
+    bOutputsSafeToPersist := NOT bFirstShutterCycle AND ((stOutputs.Workshop.stShutterStatus.eMotion = E_ShutterMotion.Stopped) OR ((stOutputs.Workshop.stShutterStatus.eMotion = E_ShutterMotion.Fault) AND NOT stOutputs.Workshop.bShutterUpRelay AND NOT stOutputs.Workshop.bShutterDownRelay)),
+    stConfig => stShutterConfig
+);
+IF fbShutterPersistence.bError THEN
+    sShutterSaveState := 'error';
+ELSIF fbShutterPersistence.bBusy THEN
+    sShutterSaveState := 'saving';
+ELSIF fbShutterPersistence.bSaved THEN
+    sShutterSaveState := 'saved';
+END_IF
 fbHome(
     stInputs := stInputs,
     stCommand := stLightCommand,
+    stShutterConfig := stShutterConfig,
+    stShutterCommand := stShutterCommand,
+    bShutterEnabled := GVL_WorkshopSimulation.bShutterEnabled,
+    tShutterCycleTime := T#10MS,
+    bShutterReset := bFirstShutterCycle,
+    bAllowTimedShutterService := TRUE,
+    bShutterServiceTransportReady := fbMqttIntegration.bReady,
+    nShutterServiceNowMs := fbMqttIntegration.GetClockMs(),
     stOutputs => stOutputs
 );
 bHomeInitialized := TRUE;
+GVL_WorkshopSimulation.bShutterPersistenceBusy := fbShutterPersistence.bBusy;
+GVL_WorkshopSimulation.bShutterPersistenceError := fbShutterPersistence.bError;
+GVL_WorkshopSimulation.nShutterPersistenceError := fbShutterPersistence.nError;
+GVL_WorkshopSimulation.bShutterPersistenceSaved := fbShutterPersistence.bSaved;
 
 fbSimulationOutputs(
     stOutputs := stOutputs,
@@ -97,8 +157,53 @@ fbSimulationOutputs(
     bKitchenIslandRightRelay := GVL_KitchenSimulation.bIslandRightRelay,
     bStaircaseMainRelay := GVL_StaircaseSimulation.bMainRelay
 );
+GVL_WorkshopSimulation.bShutterUpRelay := stOutputs.Workshop.bShutterUpRelay;
+GVL_WorkshopSimulation.bShutterDownRelay := stOutputs.Workshop.bShutterDownRelay;
+GVL_WorkshopSimulation.bShutterPositionKnown := stOutputs.Workshop.stShutterStatus.bPositionKnown;
+GVL_WorkshopSimulation.fShutterEstimatedPosition := stOutputs.Workshop.stShutterStatus.fPosition;
+GVL_WorkshopSimulation.bShutterFault := stOutputs.Workshop.stShutterStatus.bFault;
+GVL_WorkshopSimulation.nShutterFault := stOutputs.Workshop.stShutterStatus.nFault;
+GVL_WorkshopSimulation.eShutterMotion := stOutputs.Workshop.stShutterStatus.eMotion;
+GVL_WorkshopSimulation.bShutterConfigValid := stOutputs.Workshop.bShutterConfigValid;
+fbShutterPlant(
+    bUpRelay := stOutputs.Workshop.bShutterUpRelay,
+    bDownRelay := stOutputs.Workshop.bShutterDownRelay,
+    bObstructed := GVL_WorkshopSimulation.bShutterObstructed,
+    bReset := bFirstShutterCycle,
+    tOpenTime := GVL_WorkshopSimulation.tShutterPlantOpenTime,
+    tCloseTime := GVL_WorkshopSimulation.tShutterPlantCloseTime,
+    tCycleTime := T#10MS
+);
+GVL_WorkshopSimulation.fShutterSimulatedActualPosition := fbShutterPlant.fPosition;
+GVL_WorkshopSimulation.bShutterPlantMoving := fbShutterPlant.bMoving;
+GVL_WorkshopSimulation.bShutterPlantIllegalDirections := fbShutterPlant.bIllegalDirections;
+GVL_WorkshopSimulation.bShutterSimulatedPositionKnown := TRUE;
 
 IF bHomeInitialized THEN
+    stMqttShutterSnapshot.bEnabled := TRUE;
+    stMqttShutterSnapshot.bPositionKnown := stOutputs.Workshop.stShutterStatus.bPositionKnown;
+    stMqttShutterSnapshot.fPosition := stOutputs.Workshop.stShutterStatus.fPosition;
+    stMqttShutterSnapshot.bFault := stOutputs.Workshop.stShutterStatus.bFault;
+    stMqttShutterSnapshot.tOpenTime := stShutterConfig.tOpenTime;
+    stMqttShutterSnapshot.tCloseTime := stShutterConfig.tCloseTime;
+    stMqttShutterSnapshot.bCalibrationValid := stOutputs.Workshop.bShutterConfigValid;
+    stMqttShutterSnapshot.sSaveState := sShutterSaveState;
+    stMqttShutterSnapshot.bServiceEnabled := stOutputs.Workshop.stShutterStatus.bServiceEnabled;
+    stMqttShutterSnapshot.bServiceActive := stOutputs.Workshop.stShutterStatus.bServiceActive;
+    stMqttShutterSnapshot.tServiceElapsed := stOutputs.Workshop.stShutterStatus.tServiceElapsed;
+    stMqttShutterSnapshot.tServiceRemaining := stOutputs.Workshop.stShutterStatus.tServiceRemaining;
+    stMqttShutterSnapshot.tServiceLastElapsed := stOutputs.Workshop.stShutterStatus.tServiceLastElapsed;
+    stMqttShutterSnapshot.sServiceFinishReason := stOutputs.Workshop.stShutterStatus.sServiceFinishReason;
+    stMqttShutterSnapshot.bSimulationAvailable := TRUE;
+    stMqttShutterSnapshot.fSimulatedPosition := fbShutterPlant.fPosition;
+    CASE stOutputs.Workshop.stShutterStatus.eMotion OF
+        E_ShutterMotion.Opening: stMqttShutterSnapshot.sMotion := 'opening';
+        E_ShutterMotion.Closing: stMqttShutterSnapshot.sMotion := 'closing';
+        E_ShutterMotion.Waiting: stMqttShutterSnapshot.sMotion := 'waiting';
+        E_ShutterMotion.Fault: stMqttShutterSnapshot.sMotion := 'fault';
+        ELSE stMqttShutterSnapshot.sMotion := 'stopped';
+    END_CASE
+    fbMqttIntegration.SetShutterSnapshot(stSnapshot := stMqttShutterSnapshot);
     fbMqttIntegration.PublishCycle(aLights := fbHome.aLights, bCatalogReady := fbHome.bCatalogReady, nLightCount := fbHome.nLightCount);
 END_IF
 

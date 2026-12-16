@@ -1,0 +1,7 @@
+title: Rolety LOCAL (TEST)
+views:
+  - title: Warsztat
+    path: warsztat
+    cards:
+      - !include s85-shutter-tools-card.yaml
+      - !include s85-shutter-service-card.yaml

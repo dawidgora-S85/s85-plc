@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_ShutterPlant" Id="{1F986C86-5D45-414C-8E52-C45117AA8FA9}" SpecialFunc="None">
+    <Declaration><![CDATA[// Independent LOCAL-only linear plant. Its position is never feedback to Core.
+FUNCTION_BLOCK FB_ShutterPlant
+VAR_INPUT
+    bUpRelay : BOOL;
+    bDownRelay : BOOL;
+    bObstructed : BOOL;
+    bReset : BOOL;
+    fInitialPosition : LREAL := 50.0;
+    tOpenTime : TIME := T#30S;
+    tCloseTime : TIME := T#30S;
+    tCycleTime : TIME := T#10MS;
+END_VAR
+VAR_OUTPUT
+    fPosition : LREAL;
+    bIllegalDirections : BOOL;
+    bMoving : BOOL;
+END_VAR
+VAR
+    bInitialized : BOOL;
+    bPreviousReset : BOOL;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[IF NOT bInitialized OR (bReset AND NOT bPreviousReset) THEN
+    fPosition := LIMIT(0.0, fInitialPosition, 100.0);
+    bInitialized := TRUE;
+END_IF
+bPreviousReset := bReset;
+bIllegalDirections := bUpRelay AND bDownRelay;
+bMoving := FALSE;
+IF bIllegalDirections OR bObstructed OR (tCycleTime = T#0MS) THEN RETURN; END_IF
+IF bUpRelay AND (tOpenTime > T#0MS) AND (fPosition < 100.0) THEN
+    fPosition := MIN(100.0, fPosition + 100.0 * TIME_TO_LREAL(tCycleTime) / TIME_TO_LREAL(tOpenTime));
+    bMoving := TRUE;
+ELSIF bDownRelay AND (tCloseTime > T#0MS) AND (fPosition > 0.0) THEN
+    fPosition := MAX(0.0, fPosition - 100.0 * TIME_TO_LREAL(tCycleTime) / TIME_TO_LREAL(tCloseTime));
+    bMoving := TRUE;
+END_IF]]></ST></Implementation>
+  </POU>
+</TcPlcObject>

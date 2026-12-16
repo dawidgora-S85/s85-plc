@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_ShutterCommand" Id="{40c0f037-3cdd-4383-88bc-5d03438e7664}">
+    <Declaration><![CDATA[TYPE ST_ShutterCommand :
+STRUCT
+    bExecute : BOOL;
+    eAction : E_ShutterAction;
+    fPosition : LREAL;
+    tDuration : TIME;
+    bServiceMeasurement : BOOL;
+    nStartDeadlineMs : ULINT;
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>
